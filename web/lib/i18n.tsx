@@ -191,6 +191,8 @@ const strings = {
     saveMobileContinue: 'Save mobile number & continue',
     slipInReviewTitle: 'TRANSFER SLIP IN REVIEW',
     slipInReviewDesc: 'Your bank transfer slip is awaiting staff approval. Your invoice and slot confirmation will appear once approved.',
+    replaceOrAddSlip: 'Replace slip / Add new slip',
+    cancelReplace: 'Keep current slip',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -370,6 +372,8 @@ const strings = {
     saveMobileContinue: 'දුරකථන අංකය සුරැක ඉදිරියට යන්න',
     slipInReviewTitle: 'රිසිට්පත පරීක්ෂාවේ පවතී (IN REVIEW)',
     slipInReviewDesc: 'ඔබගේ බැංකු තැන්පතු රිසිට්පත කාර්ය මණ්ඩල අනුමැතිය සඳහා යොමු කර ඇත. අනුමත වූ පසු ඉන්වොයිසිය සහ තහවුරු කිරීම ලැබෙනු ඇත.',
+    replaceOrAddSlip: 'රිසිට්පත වෙනස් කරන්න / අලුත් එකක් යවන්න',
+    cancelReplace: 'පවතින රිසිට්පත තබාගන්න',
   },
 } as const;
 

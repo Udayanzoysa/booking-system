@@ -69,7 +69,7 @@ export class CustomerPaymentsController {
   }
 
   @Post(':bookingId/bank-transfer-slips')
-  @UseInterceptors(FileInterceptor('attachment', { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 4, parts: 5 } }))
+  @UseInterceptors(FileInterceptor('attachment', { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, parts: 6 } }))
   upload(
     @CurrentUser() principal: AuthPrincipal,
     @Param('bookingId', ParseUUIDPipe) id: string,

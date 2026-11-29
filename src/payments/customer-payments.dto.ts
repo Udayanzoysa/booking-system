@@ -34,6 +34,11 @@ export class BankTransferSlipDto extends WalletCollectionDto {
   @IsString()
   @MaxLength(160)
   reference?: string;
+
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true' || value === '1' ? true : value === false || value === 'false' || value === '0' ? false : value)
+  @IsOptional()
+  @IsBoolean()
+  replacePending?: boolean;
 }
 
 export class BankSlipListDto {

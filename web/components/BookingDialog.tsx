@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Clock3, CreditCard, Download, FileText, MessageCircle, Plus, Wallet, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { CalendarLane, CalendarSlot } from "./Calendar";
-import { api } from "../lib/api";
+import { api, apiOrigin } from "../lib/api";
 import { bookingRangeSummary, bookingSlotsByIds } from "../lib/booking-range";
 import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from "../lib/booking-invoice-pdf";
 import { useLanguage } from "../lib/i18n";
@@ -215,6 +215,11 @@ function BookingDialogContent({
     queryKey: ["session", token, "booking-invoice", booking?.id],
     enabled: Boolean(token && booking && panel === "detail" && onViewInvoice),
     queryFn: ({ signal }) => api<{ invoiceId: string | null }>("/invoices/booking/" + booking?.id, token, { signal }),
+  });
+  const bookingSlips = useQuery({
+    queryKey: ["session", token, "booking-slips", booking?.id],
+    enabled: Boolean(token && booking && panel === "detail" && staff),
+    queryFn: ({ signal }) => api<{ id: string; amount: string; currency: string; reference?: string | null; fileName: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null; createdAt: string }[]>("/payments/" + booking?.id + "/bank-transfer-slips", token, { signal }),
   });
   const invoiceId = invoiceLink.data?.invoiceId;
   const bookingTimeZone = booking?.slot?.timeZone ?? timezone;
@@ -609,6 +614,31 @@ function BookingDialogContent({
           </dl>
           {active && booking.holdExpiresAt && <p className="bk-copy"><Clock3 size={16} /> Hold expires at {formatBookingTime(booking.holdExpiresAt, timezone)}.</p>}
           {staff && unstaffed && <p className="bk-copy"><AlertCircle size={16} /> This slot has no roster coverage.</p>}
+          {staff && Boolean(bookingSlips.data?.length) && (
+            <div style={{ marginTop: "14px", borderTop: "1px solid #e2e8f0", paddingTop: "12px" }}>
+              <strong style={{ display: "block", fontSize: "12px", marginBottom: "8px", color: "#334155" }}>Transfer slip timeline</strong>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "8px" }}>
+                {bookingSlips.data!.map((item) => (
+                  <li key={item.id} style={{ padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", background: "#f8fafc", display: "grid", gap: "4px", fontSize: "12px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      <strong>{formatBookingMoney(item.amount, item.currency)}</strong>
+                      <span className={"bk-state " + (item.status === "APPROVED" ? "bk-state-green" : item.status === "REJECTED" ? "bk-state-red" : "bk-state-amber")}>
+                        {item.status === "PENDING" ? "Awaiting review" : item.status === "APPROVED" ? "Approved" : "Rejected"}
+                      </span>
+                    </div>
+                    <span style={{ color: "#64748b", fontSize: "11px" }}>
+                      {formatBookingDate(item.createdAt, bookingTimeZone)} · {formatBookingTime(item.createdAt, bookingTimeZone)}{item.reference ? ` · Ref: ${item.reference}` : ""}
+                    </span>
+                    {item.reviewNote && <span style={{ color: "#475569", fontSize: "11px" }}>Note: {item.reviewNote}</span>}
+                    <button type="button" className="bk-text-action" style={{ justifySelf: "start" }} onClick={() => {
+                      void fetch(apiOrigin + "/api/payments/bank-transfer-slips/" + item.id + "/attachment", { headers: { Authorization: "Bearer " + token } })
+                        .then(async (res) => { if (!res.ok) return; const url = URL.createObjectURL(await res.blob()); window.open(url, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(url), 10_000); });
+                    }}><Download size={13} /> {item.fileName}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <footer className="bk-dialog-footer">
           {active && canManage && <button type="button" className="bk-danger-outline" onClick={() => changePanel("cancel")}>Cancel booking</button>}

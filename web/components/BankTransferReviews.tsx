@@ -39,7 +39,7 @@ function stamp(value: string, timeZone: string) {
 
 export default function BankTransferReviews({ token, timezone, onChanged, onViewBooking }: Props) {
   const cache = useQueryClient();
-  const [status, setStatus] = useState<SlipStatus>('PENDING');
+  const [status, setStatus] = useState<'ALL' | SlipStatus>('ALL');
   const [review, setReview] = useState<{ slip: TransferSlip; decision: 'APPROVED' | 'REJECTED' } | null>(null);
   const [preview, setPreview] = useState<{ url: string; fileName: string; mimeType: string } | null>(null);
   const [opening, setOpening] = useState('');
@@ -47,8 +47,8 @@ export default function BankTransferReviews({ token, timezone, onChanged, onView
   const [notice, setNotice] = useState('');
   const slips = useQuery({
     queryKey: ['session', token, 'bank-transfer-slips', status],
-    queryFn: ({ signal }) => api<TransferSlip[]>('/payments/bank-transfer-slips?status=' + status, token, { signal }),
-    refetchInterval: status === 'PENDING' ? 30_000 : false,
+    queryFn: ({ signal }) => api<TransferSlip[]>('/payments/bank-transfer-slips' + (status === 'ALL' ? '' : '?status=' + status), token, { signal }),
+    refetchInterval: status === 'PENDING' || status === 'ALL' ? 30_000 : false,
   });
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
@@ -84,14 +84,14 @@ export default function BankTransferReviews({ token, timezone, onChanged, onView
         <h2 id="bank-review-heading">Bank transfer reviews</h2>
         <p>Check the bank account before approving a customer’s payment.</p>
       </div></div>
-      <div className="bank-review-tools"><label>Status<select value={status} onChange={(event) => { setStatus(event.target.value as SlipStatus); setNotice(''); }}>
-        <option value="PENDING">Awaiting review</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option>
+      <div className="bank-review-tools"><label>Status<select value={status} onChange={(event) => { setStatus(event.target.value as 'ALL' | SlipStatus); setNotice(''); }}>
+        <option value="ALL">All slips (Timeline)</option><option value="PENDING">Awaiting review</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option>
       </select></label><button type="button" className="bank-review-secondary" aria-label="Refresh transfer slips" onClick={() => { void slips.refetch(); }} disabled={slips.isFetching}><RefreshCw size={15}/></button></div>
     </header>
     {(error || slips.error) && <p className="bank-review-error" role="alert">{error || slips.error?.message}</p>}
     {notice && <p className="bank-review-notice" role="status">{notice}</p>}
     {slips.isPending ? <p className="bank-review-empty" role="status">Loading transfer slips…</p> : !slips.error && !slips.data?.length ?
-      <p className="bank-review-empty">{status === 'PENDING' ? 'No transfer slips are waiting for review.' : 'No ' + status.toLowerCase() + ' transfer slips.'}</p> :
+      <p className="bank-review-empty">{status === 'ALL' ? 'No transfer slips have been submitted yet.' : status === 'PENDING' ? 'No transfer slips are waiting for review.' : 'No ' + status.toLowerCase() + ' transfer slips.'}</p> :
       <ul className="bank-review-list">{slips.data?.map((slip) => <li key={slip.id}>
         <div className="bank-review-info"><div className="bank-review-row"><strong>{slip.customerName ?? 'Customer transfer'}</strong><span className={'bank-review-badge bank-review-' + slip.status.toLowerCase()}>{statusLabels[slip.status]}</span></div>
           <p>{slip.laneName ?? 'Booked lane'}{slip.startsAt && <> · {stamp(slip.startsAt, timezone)}</>}</p>

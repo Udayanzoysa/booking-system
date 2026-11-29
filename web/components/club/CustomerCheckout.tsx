@@ -27,6 +27,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   const titleId = useId();
   const [method, setMethod] = useState<'payhere' | 'bank'>('payhere');
   const [amount, setAmount] = useState(Number(initialBooking.balanceDue).toFixed(2));
+  const [replacingSlip, setReplacingSlip] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
@@ -101,13 +102,15 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
     if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) < minimumPayment || Number(amount) > balance) { setError(minimumPayment === balance ? 'This booking requires the full remaining balance of ' + formatBookingMoney(balance, booking.currency) + '.' : 'Enter an amount from ' + formatBookingMoney(minimumPayment, booking.currency) + ' to ' + formatBookingMoney(balance, booking.currency) + ', with up to two decimal places.'); return; }
     const reference = String(fields.get('reference') ?? '').trim();
     fields.set('amount', amount); fields.set('reference', reference);
-    fields.set('idempotencyKey', operationKey(JSON.stringify([amount, reference, file.name, file.size, file.lastModified])));
+    if (pendingSlip) fields.set('replacePending', 'true');
+    fields.set('idempotencyKey', operationKey(JSON.stringify([amount, reference, file.name, file.size, file.lastModified, Boolean(pendingSlip)])));
     running.current = true; setPending(true); setError(''); setNotice('');
     try {
       const response = await fetch(apiOrigin + '/api/payments/' + booking.id + '/bank-transfer-slips', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fields });
       const data = await response.json().catch(() => null) as { message?: string | string[] } | null;
       if (!response.ok) throw new Error([data?.message ?? 'Could not upload your transfer slip.'].flat().join(' · '));
-      setNotice('Slip uploaded. The club will check the transfer before confirming payment.');
+      setNotice(pendingSlip ? 'New transfer slip uploaded and replaced the previous pending slip.' : 'Slip uploaded. The club will check the transfer before confirming payment.');
+      setReplacingSlip(false);
       form.reset(); keys.current.clear(); await slips.refetch(); onChanged();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not upload your transfer slip.'); }
     finally { running.current = false; setPending(false); }
@@ -130,6 +133,11 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
           <div>
             <strong>{t('slipInReviewTitle')}</strong>
             <p>{t('slipInReviewDesc')} ({formatBookingMoney(pendingSlipObj.amount, pendingSlipObj.currency)})</p>
+            <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <button type="button" className="cp-secondary" onClick={() => setReplacingSlip((value) => !value)}>
+                {replacingSlip ? t('cancelReplace') : t('replaceOrAddSlip')}
+              </button>
+            </div>
           </div>
           <span className="cp-slip-status pending" style={{ fontSize: '12px', padding: '7px 11px', whiteSpace: 'nowrap' }}>{t('slipPending')}</span>
         </section>
@@ -154,7 +162,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
           </div>
         </div>
       )}
-      {fullyPaid ? <div className="cp-checkout-paid"><CheckCircle2 size={30}/><h3>Payment complete</h3><p>Your booking balance is settled.</p></div> : !active ? <p className="cp-error"><AlertCircle size={17}/>This booking is no longer open for payment. Contact the club if you already transferred funds.</p> : pendingSlip ? null : <>
+      {fullyPaid ? <div className="cp-checkout-paid"><CheckCircle2 size={30}/><h3>Payment complete</h3><p>Your booking balance is settled.</p></div> : !active ? <p className="cp-error"><AlertCircle size={17}/>This booking is no longer open for payment. Contact the club if you already transferred funds.</p> : (pendingSlip && !replacingSlip) ? null : <>
         {hasAdvanceChoice && (
           <div className="cp-payment-tabs" role="group" aria-label={t('paymentAmountChoice')}>
             <button type="button" aria-pressed={Number(amount) === Number(minimumPayment.toFixed(2))} onClick={() => { setAmount(minimumPayment.toFixed(2)); setError(''); }}>
@@ -199,8 +207,8 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
                 </div>
                 <label className="cp-file-field"><FileUp size={22}/><span>Transfer slip</span><input required name="attachment" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"/><small>JPG, PNG, or PDF · up to 5 MB</small></label>
                 <p className="cp-muted">This booking requires {minimumPayment === balance ? 'the full remaining balance' : 'at least ' + formatBookingMoney(minimumPayment, booking.currency)}. Uploading a slip does not mark it as paid; staff will verify the funds received.</p>
-                <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Uploading…' : 'Submit slip for review'}<FileUp size={16}/></button>
-                {pendingSlip && <p className="cp-payment-unavailable">Your transfer slip is already awaiting review.</p>}
+                <button className="cp-primary" disabled={pending || (Boolean(pendingSlip) && !replacingSlip)}>{pending ? 'Uploading…' : replacingSlip ? 'Replace & submit new slip' : 'Submit slip for review'}<FileUp size={16}/></button>
+                {pendingSlip && !replacingSlip && <p className="cp-payment-unavailable">Your transfer slip is already awaiting review.</p>}
               </form>
             </section>}
           </>;

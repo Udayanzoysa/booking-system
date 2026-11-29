@@ -381,7 +381,20 @@ export class CustomerPaymentsService {
           throw new BadRequestException('Transfer the full balance or at least the configured deposit');
         }
         const pending = await tx.bankTransferSlip.count({ where: { tenantId: principal.tenantId, bookingId, status: BankTransferSlipStatus.PENDING } });
-        if (pending) throw new ConflictException('A transfer slip for this booking is already awaiting review');
+        if (pending && !dto.replacePending) {
+          throw new ConflictException('A transfer slip for this booking is already awaiting review');
+        }
+        if (pending && dto.replacePending) {
+          await tx.bankTransferSlip.updateMany({
+            where: { tenantId: principal.tenantId, bookingId, status: BankTransferSlipStatus.PENDING },
+            data: {
+              status: BankTransferSlipStatus.REJECTED,
+              reviewedById: principal.userId,
+              reviewedAt: now,
+              reviewNote: 'Replaced with a newer transfer slip.',
+            },
+          });
+        }
         storagePath = await writeSlipAttachment(booking.id, newSlipId, attachment);
         const slip = await tx.bankTransferSlip.create({
           data: {
