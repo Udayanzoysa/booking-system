@@ -473,3 +473,14 @@
   :root[data-lang="si"] .club-site .hero h1 { font-size: clamp(32px, 8vw, 44px); }
   :root[data-lang="si"] .club-site .sportCard .sportDetails strong { font-size: clamp(20px, 5.5vw, 28px); }
 }
+@media (max-width: 460px) {
+  .club-site .clubHeaderBrand strong { font-size: 18px; }
+  .club-site .mark { gap: 2px; }
+  .club-site .mark b { width: 5px; height: 18px; }
+  .club-site .mark b:first-child, .club-site .mark b:last-child { height: 12px; }
+  .club-site .clubHeaderTools { gap: 5px; }
+  .club-site .clubHeaderBook { min-height: 36px; padding: 0 9px; gap: 5px; font-size: 11px; }
+  .club-site .clubHeaderBook span { font-size: 15px; }
+  .club-site .hero h1 { font-size: clamp(50px, 13.5vw, 76px); }
+  .club-site .sportDetails strong { font-size: clamp(38px, 10.5vw, 56px); }
+}

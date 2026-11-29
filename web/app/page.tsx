@@ -23,11 +23,18 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Strikz Club | Indoor Soft Ball Cricket Turf — Pitipana, Homagama',
     description: 'Open 24 hours for indoor soft ball cricket near NSBM, Pitipana, Homagama. Check live slots, drag to select hours & confirm online.',
+    url: 'https://strikzclub.techwing.cloud/',
     type: 'website',
     locale: 'en_LK',
     alternateLocale: ['si_LK'],
     siteName: 'Strikz Club Homagama',
     images: [{ url: '/strikz/images/softball-cricket.webp', width: 1024, height: 764, alt: 'Strikz Club indoor soft ball cricket bat and tennis ball on turf' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Strikz Club | Indoor Soft Ball Cricket Turf — Pitipana, Homagama',
+    description: 'Open 24 hours for indoor soft ball cricket near NSBM, Pitipana, Homagama.',
+    images: ['/strikz/images/softball-cricket.webp'],
   },
 };
 
@@ -38,6 +45,8 @@ const structuredData = [
     name: 'Strikz Club — Indoor Soft Ball Cricket Arena',
     alternateName: 'Strikz Club පිටිපන හෝමාගම සොෆ්ට් බෝල් ක්‍රිකට් ක්‍රීඩාංගණය',
     url: 'https://strikzclub.techwing.cloud/',
+    image: 'https://strikzclub.techwing.cloud/strikz/images/softball-cricket.webp',
+    hasMap: 'https://www.google.com/maps/search/?api=1&query=Strikz+Club+Pitipana+Homagama',
     telephone: '+94701261966',
     sport: 'Soft Ball Cricket',
     openingHours: 'Mo-Su 00:00-23:59',
@@ -50,6 +59,10 @@ const structuredData = [
       addressCountry: 'LK',
     },
     areaServed: ['Pitipana', 'Homagama', 'Kottawa', 'NSBM Green University', 'Godagama', 'Maharagama'],
+    potentialAction: {
+      '@type': 'ReserveAction',
+      target: 'https://strikzclub.techwing.cloud/book?sport=cricket',
+    },
   },
   {
     '@context': 'https://schema.org',

@@ -317,4 +317,10 @@
   .ops-card-body { padding-inline: 12px; }
   .ops-page-heading p { font-size: 13px; }
   .ops-pill { white-space: normal; }
+  .ops-tabs-bar { align-items: stretch; }
+  .ops-tabs { width: 100%; }
+  .ops-tabs button { flex: 1 1 auto; text-align: center; padding: 6px 9px; font-size: 12px; }
+  .ops-list-row { flex-wrap: wrap; gap: 8px; }
+  .ops-list-row > .ops-row-main { flex: 1 1 60%; }
+  .ops-modal { width: calc(100vw - 18px); max-height: calc(100dvh - 18px); }
 }

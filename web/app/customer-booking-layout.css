@@ -72,10 +72,10 @@
 .cp-profile-menu hr { border:0; border-top:1px solid #e7ece0; margin:4px 0; }
 
 /* My Profile & Payment History */
-.cp-profile-pane { flex:1; min-height:0; overflow:auto; padding-right:4px; }
+.cp-profile-pane { flex:1; min-height:0; min-width:0; overflow:auto; padding-right:4px; }
 .cp-profile-grid { display:grid; grid-template-columns:minmax(290px,.95fr) minmax(320px,1.25fr); gap:18px; align-items:start; }
-.cp-profile-col { display:grid; gap:16px; }
-.cp-profile-card { background:#fff; border:1px solid var(--cp-border); border-radius:9px; padding:20px; display:grid; gap:14px; }
+.cp-profile-col { display:grid; gap:16px; min-width:0; }
+.cp-profile-card { min-width:0; background:#fff; border:1px solid var(--cp-border); border-radius:9px; padding:20px; display:grid; gap:14px; }
 .cp-profile-card > header { display:flex; align-items:center; gap:9px; border-bottom:1px solid #e8ede0; padding-bottom:12px; }
 .cp-profile-card > header svg { color:#5a7424; }
 .cp-profile-card > header h3 { font-size:15px; font-weight:800; margin:0; }
@@ -155,4 +155,13 @@
   .cp-panel-bottom { margin-top:0; }
   .cp-header nav .cp-profile-trigger { padding:6px 9px; font-size:11px; max-width:140px; }
   .cp-header nav .cp-profile-trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cp-profile-menu { max-width:calc(100vw - 24px); }
+  .cp-profile-card { padding:15px; }
+  .cp-history-list li { flex-direction:column; gap:6px; }
+}
+@media(max-width:420px) {
+  .cp-customer-booking .cp-header { padding:12px; gap:8px; }
+  .cp-customer-booking .cp-wordmark { font-size:17px; }
+  .cp-customer-booking .cp-header nav { gap:8px; }
+  .cp-header nav .cp-profile-trigger { max-width:112px; padding:5px 8px; }
 }

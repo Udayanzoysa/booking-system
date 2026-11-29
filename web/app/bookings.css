@@ -275,6 +275,12 @@
 .bk-transfer-attachment .bk-copy { margin: 0; }
 .bk-transfer-attachment input[type="file"] { padding: 9px; min-width: 0; max-width: 100%; font-size: 12px; }
 
+@media (max-width: 680px) {
+  .bk-list-search, .bk-list-search.bk-id-search { flex: 1 1 100%; min-width: 0; }
+  .bk-list-filter { flex: 1 1 calc(50% - 5px); min-width: 140px; }
+  .bk-toolbar-actions { width: 100%; margin-left: 0; }
+  .bk-toolbar-actions > button { flex: 1; justify-content: center; }
+}
 @media (max-width: 610px) {
   .bk-dialog { width: calc(100% - 18px); max-height: calc(100dvh - 18px); border-radius: 15px; }
   .bk-dialog-header, .bk-body, .bk-dialog-footer { padding-inline: 16px; }
@@ -285,7 +291,6 @@
   .bk-dialog-footer { gap: 6px; }
   .bk-list-heading { align-items: center; }
   .bk-list-heading p { font-size: 13px; }
-  .bk-list-search { flex: 1; min-width: 140px; }
   .bk-table th, .bk-table td { padding: 11px; }
   .bk-table th:nth-child(4), .bk-table td:nth-child(4) { display: none; }
 }

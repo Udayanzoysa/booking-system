@@ -359,6 +359,14 @@
 .cp-inquiry h3 { font-size:22px; font-weight:800; letter-spacing:-.4px; }
 .cp-inquiry p { color:#617456; font-size:13px; }
 .cp-inquiry-badge { justify-self:start; border-radius:3px; padding:5px 9px; background:#fff1ce; color:#806020; font-size:11px; font-weight:750; }
+@media(max-width:600px) {
+  .cp-checkout-hold { padding:11px 12px; font-size:12px; }
+  .cp-slip-review-banner { padding:14px; gap:10px; flex-wrap:wrap; }
+  .cp-slip-review-banner strong { font-size:15px; }
+}
+@media(max-width:420px) {
+  .cp-payment-tabs { grid-template-columns:1fr; }
+}
 @media(max-width:680px) { .cp-ground-filters{grid-template-columns:1fr 1fr}.cp-ground-label{border:0;padding:0;grid-column:1/-1}.cp-ground-label strong{font-size:14px}.cp-booking-balances{padding:12px;gap:9px}.cp-booking-balances dd{font-size:13px}.cp-player-booking{padding:12px 14px;flex-direction:column;align-items:stretch;gap:10px}.cp-player-booking-actions{justify-content:flex-end}.cp-player-booking-actions > button{flex:1}.cp-header nav{gap:13px}.cp-header nav a{font-size:10px}.cp-header nav button{font-size:10px}.cp-wordmark{font-size:20px}.cp-booking-list-heading h2{font-size:15px} }
 :root[data-lang="si"] .customer-portal .cp-heading h1 {
   font-family: "Noto Sans Sinhala", "Nirmala UI", "Iskoola Pota", "DM Sans Variable", sans-serif;
