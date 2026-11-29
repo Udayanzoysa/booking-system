@@ -317,6 +317,11 @@
 .cp-booking-balances dt { font-size:10px; color:#6a785c; margin-bottom:5px; }
 .cp-booking-balances dd { font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
 .cp-booking-hold { font-size:11px; color:#8b692c; display:flex; align-items:center; gap:7px; }
+.cp-slip-review-banner { display:flex; align-items:flex-start; gap:14px; padding:18px 20px; border-radius:8px; background:#fef9c3; border:2px solid #eab308; color:#713f12; }
+.cp-slip-review-banner > svg { flex:none; margin-top:2px; color:#ca8a04; }
+.cp-slip-review-banner > div { flex:1; min-width:0; display:grid; gap:5px; }
+.cp-slip-review-banner strong { font-size:17px; font-weight:850; letter-spacing:-.2px; color:#713f12; display:block; }
+.cp-slip-review-banner p { font-size:13px; line-height:1.5; color:#854d0e; margin:0; }
 .cp-player-slip { font-size:12px; color:#63735b; display:grid; gap:5px; }
 .cp-player-slip strong { color:#3e562b; }
 .cp-player-slip p { color:#68735e; background:#f6f8f2; padding:10px; border-radius:3px; }

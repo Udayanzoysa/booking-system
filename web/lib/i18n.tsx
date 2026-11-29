@@ -189,6 +189,8 @@ const strings = {
     completeProfileTitle: 'Mobile number required',
     completeProfileDesc: 'To complete Google sign-in, please enter your mobile number so Strikz Club can confirm your bookings and contact you.',
     saveMobileContinue: 'Save mobile number & continue',
+    slipInReviewTitle: 'TRANSFER SLIP IN REVIEW',
+    slipInReviewDesc: 'Your bank transfer slip is awaiting staff approval. Your invoice and slot confirmation will appear once approved.',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -366,6 +368,8 @@ const strings = {
     completeProfileTitle: 'ජංගම දුරකථන අංකය අත්‍යවශ්‍යයි',
     completeProfileDesc: 'Google ගිණුමෙන් පිවිසීම සම්පූර්ණ කිරීමට සහ ඔබගේ වෙන්කිරීම් තහවුරු කිරීමට කරුණාකර ජංගම දුරකථන අංකය ඇතුළත් කරන්න.',
     saveMobileContinue: 'දුරකථන අංකය සුරැක ඉදිරියට යන්න',
+    slipInReviewTitle: 'රිසිට්පත පරීක්ෂාවේ පවතී (IN REVIEW)',
+    slipInReviewDesc: 'ඔබගේ බැංකු තැන්පතු රිසිට්පත කාර්ය මණ්ඩල අනුමැතිය සඳහා යොමු කර ඇත. අනුමත වූ පසු ඉන්වොයිසිය සහ තහවුරු කිරීම ලැබෙනු ඇත.',
   },
 } as const;
 

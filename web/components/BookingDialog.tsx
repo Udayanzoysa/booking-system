@@ -615,10 +615,10 @@ function BookingDialogContent({
           <button type="button" className="bk-secondary" onClick={dismiss}>Close</button>
           {invoiceId && onViewInvoice && <button type="button" className="bk-secondary" onClick={() => onViewInvoice(invoiceId)}><FileText size={15} /> View invoice</button>}
           {active && canManage && <button type="button" className="bk-secondary" onClick={() => changePanel("reschedule")}>Reschedule</button>}
-          {!staff && <button type="button" className="bk-secondary" onClick={() => downloadBookingInvoicePdf({
+          {!staff && Number(booking.amountPaid) > 0 && <button type="button" className="bk-secondary" onClick={() => downloadBookingInvoicePdf({
             booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
           })}><Download size={15} /> {t("downloadPdfInvoice")}</button>}
-          {!staff && <button type="button" className="bk-secondary" onClick={() => sendBookingPdfToWhatsApp({
+          {!staff && Number(booking.amountPaid) > 0 && <button type="button" className="bk-secondary" onClick={() => sendBookingPdfToWhatsApp({
             booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
           })}><MessageCircle size={15} /> {t("sendPdfWhatsApp")}</button>}
           {!staff && active && balanceDue > 0 && onCheckout &&

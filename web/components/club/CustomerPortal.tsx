@@ -318,12 +318,18 @@ function PlayerBookingCard({ booking, timeZone, now, contactPhone, customerName,
   const pdfInput = { booking, timeZone: zone, contactPhone, customerName, customerPhone, slipStatus: slip?.status, slipAmount: slip?.amount };
   return <article className="cp-player-booking"><header><div><span className="cp-eyebrow">{t('indoorGround').toUpperCase()}</span><h3>{booking.slot?.laneName ?? 'Full Turf'}</h3><p>{booking.slot ? dateFormat(booking.slot.startsAt, zone) + ' · ' + timeFormat(booking.slot.startsAt, zone) + '–' + timeFormat(booking.slot.endsAt, zone) : '#' + booking.id.slice(0,8).toUpperCase()}</p></div><span className={'cp-booking-status ' + bookingState(booking).tone}>{bookingState(booking).label}</span></header>
     <dl className="cp-booking-balances"><div><dt>{t('totalLabel')}</dt><dd>{formatBookingMoney(booking.totalAmount, booking.currency)}</dd></div><div><dt>{t('paidLabel')}</dt><dd>{formatBookingMoney(booking.amountPaid, booking.currency)}</dd></div>{Number(booking.balanceDue) > 0 && booking.paymentStatus !== 'FULLY_PAID' && <div><dt>{t('balanceDueLabel')}</dt><dd>{formatBookingMoney(booking.balanceDue, booking.currency)}</dd></div>}</dl>
+    {slip?.status === 'PENDING' && (
+      <div className="cp-slip-review-banner" role="status">
+        <Clock3 size={22}/>
+        <div><strong>{t('slipInReviewTitle')}</strong><p>{t('slipInReviewDesc')} ({formatBookingMoney(slip.amount, booking.currency)})</p></div>
+      </div>
+    )}
     {booking.status === 'HELD' && active && (!slip || slip.status !== 'PENDING') && (
       <div className="bk-hold-warning" role="alert"><AlertTriangle size={16}/><span>{t('holdWarningBanner')}</span></div>
     )}
     {booking.status === 'HELD' && booking.holdExpiresAt && <p className="cp-booking-hold"><Clock3 size={14}/>{Date.parse(booking.holdExpiresAt) > now ? `${t('holdExpiresAt')} ` : `${t('holdExpired')} `}{dateFormat(booking.holdExpiresAt, zone)} · {timeFormat(booking.holdExpiresAt, zone)}</p>}
     <div className="cp-player-slip"><span>{t('transferSlipLabel')}: <strong>{slip ? slip.status === 'PENDING' ? t('slipPending') : slip.status === 'APPROVED' ? t('slipApproved') : t('slipRejected') : t('slipNotSubmitted')}</strong></span>{slip?.reviewNote && <p>{t('staffNote')}: {slip.reviewNote}</p>}</div>
-    <footer><button type="button" className="cp-secondary" onClick={onOpen}>{t('viewBooking')}</button><button type="button" className="cp-secondary" onClick={() => downloadBookingInvoicePdf(pdfInput)}><Download size={14}/>{t('downloadPdfInvoice')}</button><button type="button" className="cp-secondary" onClick={() => sendBookingPdfToWhatsApp(pdfInput)}><MessageCircle size={14}/>{t('sendPdfWhatsApp')}</button>{active && Number(booking.balanceDue) > 0 && <button type="button" className="cp-primary" onClick={onPay}>{t('confirmBooking')}<ArrowRight size={15}/></button>}</footer>
+    <footer><button type="button" className="cp-secondary" onClick={onOpen}>{t('viewBooking')}</button>{Number(booking.amountPaid) > 0 && <><button type="button" className="cp-secondary" onClick={() => downloadBookingInvoicePdf(pdfInput)}><Download size={14}/>{t('downloadPdfInvoice')}</button><button type="button" className="cp-secondary" onClick={() => sendBookingPdfToWhatsApp(pdfInput)}><MessageCircle size={14}/>{t('sendPdfWhatsApp')}</button></>}{active && Number(booking.balanceDue) > 0 && <button type="button" className="cp-primary" onClick={onPay}>{slip?.status === 'PENDING' ? t('viewBooking') : t('confirmBooking')}<ArrowRight size={15}/></button>}</footer>
   </article>;
 }
 function PortalModal({ title, lockClose = false, onClose, children }: { title: string; lockClose?: boolean; onClose: () => void; children: ReactNode }) {
