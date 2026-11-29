@@ -184,6 +184,8 @@ const strings = {
     downloadPdfInvoice: 'Download PDF invoice',
     sendPdfWhatsApp: 'Send PDF to WhatsApp',
     whatsappHint: 'Downloads your PDF invoice and opens our WhatsApp hotline',
+    yourTentativeHold: 'Your hold · Confirm booking',
+    callTheClub: 'Call the club',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -356,6 +358,8 @@ const strings = {
     downloadPdfInvoice: 'PDF ඉන්වොයිසිය බාගන්න',
     sendPdfWhatsApp: 'PDF WhatsApp වෙත යවන්න',
     whatsappHint: 'PDF ඉන්වොයිසිය බාගත කර WhatsApp අංකයට විවෘත කරයි',
+    yourTentativeHold: 'ඔබේ රඳවා ගැනීම · තහවුරු කරන්න',
+    callTheClub: 'ක්‍රීඩාංගණය අමතන්න',
   },
 } as const;
 

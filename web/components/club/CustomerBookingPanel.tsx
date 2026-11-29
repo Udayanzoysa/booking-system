@@ -23,6 +23,7 @@ type Props = {
   now: number;
   loading: boolean;
   signedIn: boolean;
+  ownSlotIds?: readonly string[];
   contactPhone: string;
   contactHref: string;
   onBranchChange: (id: string) => void;
@@ -46,7 +47,8 @@ export function CustomerBookingPanel(props: Props) {
   const daySlots = props.slots.filter(item => civilDay(new Date(item.startsAt), timeZone) === selectedDate && Date.parse(item.startsAt) > props.now)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const available = Boolean(range && slot?.status === 'AVAILABLE' && Date.parse(slot.startsAt) > props.now);
-  const inquiry = slot && ['HELD', 'RESERVED'].includes(slot.status) && Date.parse(slot.startsAt) > props.now;
+  const inquiry = Boolean(slot && ['HELD', 'RESERVED'].includes(slot.status) && Date.parse(slot.startsAt) > props.now);
+  const isOwnHold = Boolean(inquiry && slot && props.ownSlotIds?.includes(slot.id));
   const summary = inquiry ? slot : range;
   const duration = summary ? (Date.parse(summary.endsAt) - Date.parse(summary.startsAt)) / 60_000 : 0;
   const durationLabel = duration % 60 === 0
@@ -64,7 +66,7 @@ export function CustomerBookingPanel(props: Props) {
       <div className="cp-panel-field-pair cp-panel-time-pair"><label><span><Clock3 size={14}/> {t('startTime')}</span><select value={slot?.id ?? ''} onChange={event => props.onSlotChange(event.target.value)} disabled={props.loading || !daySlots.length}>
         {!slot && <option value="">{props.loading ? 'Checking…' : daySlots.length ? t('chooseTime') : '—'}</option>}
         {daySlots.map(item => <option key={item.id} value={item.id} disabled={!['AVAILABLE', 'HELD', 'RESERVED'].includes(item.status)}>
-          {clock(item.startsAt, timeZone)}{item.status === 'AVAILABLE' ? '' : ['HELD','RESERVED'].includes(item.status) ? ` · ${t('callClub')}` : item.status === 'PAID' ? ` · ${t('legendBooked')}` : ` · ${t('legendUnavailable')}`}
+          {clock(item.startsAt, timeZone)}{item.status === 'AVAILABLE' ? '' : ['HELD','RESERVED'].includes(item.status) ? (props.ownSlotIds?.includes(item.id) ? ` · ${t('confirmBooking')}` : ` · ${t('callClub')}`) : item.status === 'PAID' ? ` · ${t('legendBooked')}` : ` · ${t('legendUnavailable')}`}
         </option>)}
       </select></label><label><span><Clock3 size={14}/> {t('endTime')}</span><select value={inquiry ? slot?.id ?? '' : props.selectedEndSlotId} onChange={event => props.onEndSlotChange(event.target.value)} disabled={props.loading || !props.endSlots.length || Boolean(inquiry)}>
         {inquiry && slot ? <option value={slot.id}>{clock(slot.endsAt, timeZone)}</option> : <>
@@ -74,12 +76,16 @@ export function CustomerBookingPanel(props: Props) {
       </select></label></div>
       <p className="cp-form-note" style={{ margin: 0 }}>{isWeekend ? t('weekendFixedNote') : t('dragHint')}</p>
     </div>
-    <div className="cp-session-summary" aria-live="polite"><div className="cp-summary-ground"><div><strong>Full Turf</strong><span>{t('indoorGround')} · {summary ? durationLabel : t('chooseTime')}</span></div><span className={'cp-session-tag ' + (inquiry ? 'inquiry' : available ? 'available' : '')}>{inquiry ? t('callToArrange') : available ? t('availableTag') : t('chooseTime')}</span></div>
+    <div className="cp-session-summary" aria-live="polite"><div className="cp-summary-ground"><div><strong>Full Turf</strong><span>{t('indoorGround')} · {summary ? durationLabel : t('chooseTime')}</span></div><span className={'cp-session-tag ' + (inquiry ? 'inquiry' : available ? 'available' : '')}>{isOwnHold ? t('yourTentativeHold') : inquiry ? t('callToArrange') : available ? t('availableTag') : t('chooseTime')}</span></div>
       <div className="cp-summary-total"><span>{t('sessionTotal')}</span><strong>{summary?.price != null ? formatBookingMoney(summary.price, currency) : '—'}</strong></div>
     </div>
     <div className="cp-panel-bottom">
-      {inquiry ? <p className="cp-panel-explainer">{t('callToArrange')}</p> : !available && <p className="cp-panel-explainer">{t('dragHint')}</p>}
-      <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !inquiry} onClick={() => { if (slot) props.onContinue(slot); }}>{inquiry ? t('checkWithClub') : props.signedIn ? t('reserveSession') : t('continueToBooking')}{inquiry ? <Phone size={17}/> : <ArrowRight size={17}/>}</button>
+      {isOwnHold ? <p className="cp-panel-explainer">{t('holdWarningBanner')}</p> : inquiry ? <p className="cp-panel-explainer">{t('callToArrange')}</p> : !available && <p className="cp-panel-explainer">{t('dragHint')}</p>}
+      {inquiry && !isOwnHold ? (
+        <a className="cp-primary cp-reserve-button" href={props.contactHref}>{t('callTheClub')} ({props.contactPhone}) <Phone size={17}/></a>
+      ) : (
+        <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !isOwnHold} onClick={() => { if (slot) props.onContinue(slot); }}>{isOwnHold ? t('confirmBooking') : props.signedIn ? t('reserveSession') : t('continueToBooking')}<ArrowRight size={17}/></button>
+      )}
       <p className="cp-panel-assurance"><ShieldCheck size={14}/>{props.signedIn ? t('assuranceSignedIn') : t('assuranceGuest')}</p>
       <a className="cp-panel-help" href={props.contactHref}><Phone size={14}/> {t('needHelp')} <strong>{props.contactPhone}</strong></a>
     </div>
