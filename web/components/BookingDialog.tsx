@@ -655,7 +655,7 @@ function BookingDialogContent({
             slipStatus: latestSlip?.status, slipAmount: latestSlip?.amount, slipReference: latestSlip?.reference,
           })}><MessageCircle size={15} /> {t("sendPdfWhatsApp")}</button>}
           {!staff && active && balanceDue > 0 && onCheckout &&
-            <button type="button" className="bk-primary" onClick={() => onCheckout(booking)}><CreditCard size={15} /> {t("confirmBooking")}</button>}
+            <button type="button" className="bk-primary" onClick={() => onCheckout(booking)}><CreditCard size={15} /> {latestSlip?.status === "PENDING" ? t("viewSlipStatus") : (booking.status === "CONFIRMED" || Number(booking.amountPaid) > 0) ? t("payBalance") : t("confirmBooking")}</button>}
           {staff && active && balanceDue > 0 && canRecordPayment &&
             <button type="button" className="bk-primary" onClick={() => changePanel("collect")}>Record payment</button>}
           {staff && canRefund && refundableAmount > 0 && <button type="button" className="bk-primary" onClick={() => changePanel("refund")}>Record refund</button>}

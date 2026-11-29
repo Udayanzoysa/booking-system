@@ -140,7 +140,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
     }
   }
   return <dialog ref={dialog} className="cp-checkout" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
-    <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
+    <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{!fullyPaid && (booking.status === 'CONFIRMED' || Number(booking.amountPaid) > 0) ? t('payBalance') : t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
     <div className="cp-checkout-content">
       <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName ?? 'Full Turf'}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div>{fullyPaid ? <div><span>{t('paidLabel')}</span><strong>{formatBookingMoney(booking.amountPaid, booking.currency)}</strong><small>Paid in full</small></div> : <div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div>}</section>
       {pendingSlipObj && (

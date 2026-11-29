@@ -200,6 +200,13 @@ const strings = {
     releaseHoldConfirm: 'Confirm release',
     keepHoldButton: 'Keep & pay',
     moreDetails: 'More details',
+    yourDepositBooked: 'Your booking · Balance due',
+    yourSlipInReview: 'Your hold · Slip in review',
+    payBalance: 'Pay remaining balance',
+    payBalanceShort: 'Pay balance',
+    viewSlipStatus: 'View slip status',
+    depositConfirmedHint: 'Your booking is confirmed with an advance payment. Complete the remaining balance anytime or view your booking.',
+    slipReviewPanelHint: 'Your bank transfer slip is awaiting staff approval. Open checkout to track status or replace your slip.',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -388,6 +395,13 @@ const strings = {
     releaseHoldConfirm: 'නිදහස් කිරීම තහවුරු කරන්න',
     keepHoldButton: 'තබාගෙන ගෙවන්න',
     moreDetails: 'වැඩි විස්තර',
+    yourDepositBooked: 'ඔබේ වෙන්කිරීම · ඉතිරි මුදල',
+    yourSlipInReview: 'ඔබේ රඳවා ගැනීම · රිසිට්පත පරීක්ෂාවේ',
+    payBalance: 'ඉතිරි මුදල ගෙවන්න',
+    payBalanceShort: 'ඉතිරි මුදල',
+    viewSlipStatus: 'රිසිට්පත බලන්න',
+    depositConfirmedHint: 'අත්තිකාරම් ගෙවීම සමඟ ඔබේ වෙන්කිරීම තහවුරු කර ඇත. ඉතිරි මුදල ඕනෑම වේලාවක ගෙවන්න හෝ විස්තර බලන්න.',
+    slipReviewPanelHint: 'ඔබගේ බැංකු රිසිට්පත කාර්ය මණ්ඩල අනුමැතිය බලාපොරොත්තුවෙන් පවතී. තත්ත්වය බැලීමට හෝ රිසිට්පත වෙනස් කිරීමට විවෘත කරන්න.',
   },
 } as const;
 
