@@ -11,7 +11,8 @@ body{margin:0;font:14px/1.45 "Inter Variable",Inter,system-ui,sans-serif;color:v
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:not-allowed;opacity:.57}
-:focus-visible{outline:2px solid #00a7dd;outline-offset:3px}
+:focus-visible{outline:1.5px solid rgba(15,23,42,.18);outline-offset:2px}
+input:focus,input:focus-visible,select:focus,select:focus-visible,textarea:focus,textarea:focus-visible{outline:none;border-color:rgba(15,23,42,.24);box-shadow:0 0 0 2px rgba(15,23,42,.05)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .shell{min-height:100vh;display:grid;grid-template-columns:224px minmax(0,1fr);align-items:start}
 .shell-nav{background:var(--nav);position:sticky;top:0;height:100dvh;color:#c2d0dd;display:flex;flex-direction:column;gap:26px;padding:24px 14px 14px;overflow:auto}

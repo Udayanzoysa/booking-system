@@ -8,7 +8,14 @@
   font-family: "DM Sans Variable", "Inter Variable", sans-serif;
 }
 .customer-portal a { text-decoration: none; }
-.customer-portal :focus-visible { outline: 2px solid #526522; outline-offset: 4px; }
+.customer-portal :focus-visible { outline: 1.5px solid rgba(82, 101, 34, 0.22); outline-offset: 2px; }
+.customer-portal input:focus, .customer-portal input:focus-visible,
+.customer-portal select:focus, .customer-portal select:focus-visible,
+.customer-portal textarea:focus, .customer-portal textarea:focus-visible {
+  outline: none;
+  border-color: rgba(82, 101, 34, 0.34);
+  box-shadow: 0 0 0 2px rgba(82, 101, 34, 0.06);
+}
 .cp-header { min-height: 88px; padding: 20px max(24px, calc((100vw - 1180px) / 2)); background: var(--cp-dark); color: #fff; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .cp-wordmark { display:flex; align-items:center; gap:7px; font-size:24px; line-height:1; font-weight:850; letter-spacing:-1.1px; white-space:nowrap; }
 .cp-wordmark > span { color:var(--cp-lime); }

@@ -165,7 +165,13 @@
 .bk-danger-outline { margin-right: auto; border-color: #edd8dd; color: var(--bk-red); background: #fff; }
 .bk-danger-outline:hover:not(:disabled) { background: #fcf2f4; }
 .bk-dialog button:disabled, .bk-list-page button:disabled { opacity: .55; cursor: not-allowed; }
-.bk-dialog :focus-visible, .bk-list-page :focus-visible { outline: 2px solid #087ca9; outline-offset: 2px; }
+.bk-dialog :focus-visible, .bk-list-page :focus-visible { outline: 1.5px solid rgba(15, 23, 42, 0.18); outline-offset: 2px; }
+.bk-dialog input:focus, .bk-dialog input:focus-visible,
+.bk-dialog select:focus, .bk-dialog select:focus-visible,
+.bk-dialog textarea:focus, .bk-dialog textarea:focus-visible { outline: none; border-color: rgba(15, 23, 42, 0.26); box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.05); }
+.bk-list-search:focus-within, .bk-list-filter:focus-within { border-color: rgba(15, 23, 42, 0.26); box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.05); }
+.bk-list-search input:focus, .bk-list-search input:focus-visible,
+.bk-list-filter select:focus, .bk-list-filter select:focus-visible { outline: none; box-shadow: none; }
 .bk-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -9,9 +9,14 @@
 }
 
 .tw-calendar button:not(:disabled), .tw-calendar select { cursor: pointer; }
-.tw-calendar button:focus-visible, .tw-calendar select:focus-visible {
-  outline: 2px solid #007da9;
+.tw-calendar button:focus-visible {
+  outline: 1.5px solid rgba(15, 23, 42, 0.18);
   outline-offset: 2px;
+}
+.tw-calendar select:focus, .tw-calendar select:focus-visible {
+  outline: none;
+  border-color: rgba(15, 23, 42, 0.24);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.05);
 }
 .cal-heading {
   display: flex;

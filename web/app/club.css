@@ -12,8 +12,11 @@
 .club-site button, .club-site summary { cursor: pointer; }
 .club-site a { color: inherit; text-decoration: none; }
 .club-site em { color: var(--lime); font-style: inherit; }
-.club-site button:focus-visible, .club-site a:focus-visible, .club-site summary:focus-visible, .club-site input:focus-visible, .club-site select:focus-visible {
-  outline: 3px solid #87bc16; outline-offset: 4px;
+.club-site button:focus-visible, .club-site a:focus-visible, .club-site summary:focus-visible {
+  outline: 1.5px solid rgba(135, 188, 22, 0.35); outline-offset: 2px;
+}
+.club-site input:focus, .club-site input:focus-visible, .club-site select:focus, .club-site select:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px rgba(135, 188, 22, 0.14);
 }
 .club-site ::selection { color: var(--ink); background: var(--lime); }
 .club-site .wrap { width: min(89%, 1460px); margin-inline: auto; }

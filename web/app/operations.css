@@ -214,7 +214,10 @@
 }
 .ops-field > input, .ops-field > select, .ops-rate-row > input, .ops-rate-row > select, .ops-end-time > input { width: 100%; }
 .ops-end-time > input:disabled { color: var(--ops-muted); background: var(--ops-wash); }
-.operations button:focus-visible, .operations input:focus-visible, .operations select:focus-visible { outline: 2px solid #0a8fc1; outline-offset: 2px; }
+.operations button:focus-visible { outline: 1.5px solid rgba(15, 23, 42, 0.18); outline-offset: 2px; }
+.operations input:focus, .operations input:focus-visible,
+.operations select:focus, .operations select:focus-visible,
+.operations textarea:focus, .operations textarea:focus-visible { outline: none; border-color: rgba(15, 23, 42, 0.26); box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.05); }
 .operations button:disabled { cursor: default; opacity: .58; }
 .ops-check { display: flex; align-items: center; gap: 6px; color: var(--ops-text); font-size: 12px; line-height: 1.35; }
 .ops-check input { appearance: auto; accent-color: #007dac; margin: 0; width: 15px; height: 15px; flex: 0 0 15px; }
