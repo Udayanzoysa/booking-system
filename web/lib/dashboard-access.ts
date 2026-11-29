@@ -1,6 +1,7 @@
 export const dashboardSections = {
   calendar: { label: 'Booking calendar', permissions: [] },
   bookings: { label: 'All bookings', permissions: ['VIEW_BOOKINGS', 'MANAGE_BOOKINGS'] },
+  'bank-transfers': { label: 'Bank transfer reviews', permissions: ['RECORD_PAYMENT'] },
   invoices: { label: 'Invoices', permissions: ['MANAGE_INVOICES'] },
   payments: { label: 'Payment settings', permissions: ['MANAGE_TENANT'] },
   lanes: { label: 'Arena & ground', permissions: ['MANAGE_TENANT', 'MANAGE_LANES'] },

@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, CreditCard, DoorOpen,
-  FileText, LayoutGrid, LogOut, Menu, Radio, Settings2, ShieldCheck, SlidersHorizontal, Users, X,
+  FileCheck2, FileText, LayoutGrid, LogOut, Menu, Radio, Settings2, ShieldCheck, SlidersHorizontal, Users, X,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
@@ -349,6 +349,7 @@ export default function Workspace({
         <p>WORKSPACE</p>
         <button type="button" className={section === 'calendar' ? 'active' : ''} onClick={() => chooseSection('calendar')}><CalendarDays size={17}/> Booking calendar</button>
         {canAccessSection('bookings', permissions) && <button type="button" className={section === 'bookings' ? 'active' : ''} onClick={() => chooseSection('bookings')}><ClipboardList size={17}/> All bookings</button>}
+        {canAccessSection('bank-transfers', permissions) && <button type="button" className={section === 'bank-transfers' ? 'active' : ''} onClick={() => chooseSection('bank-transfers')}><FileCheck2 size={17}/> Bank transfer reviews</button>}
         {canSeeInvoices && <button type="button" className={section === 'invoices' ? 'active' : ''} onClick={() => chooseSection('invoices')}><FileText size={17}/> Invoices</button>}
         {(management.some((item) => item.permissions.some((permission) => permissions.includes(permission)))) && <p className="nav-divider">MANAGEMENT</p>}
         {management.filter((item) => item.permissions.some((permission) => permissions.includes(permission))).map(({ id, label, icon: Icon }) =>
@@ -386,13 +387,12 @@ export default function Workspace({
                 onNewBooking={newBooking} canBook={canCreate && Boolean(branch)}
                 loading={branchQuery.isLoading || gridQuery.isLoading} />}
         </>}
-        {section === 'bookings' && <>
-          {permissions.includes('RECORD_PAYMENT') && <BankTransferReviews token={token} timezone={timezone} onChanged={refresh} onViewBooking={(id) => { void openLinkedBooking(id); }}/>}
-          <BookingList bookings={bookings.filter((item) => !item.id.startsWith('released-'))}
+        {section === 'bookings' && <BookingList bookings={bookings.filter((item) => !item.id.startsWith('released-'))}
           lanes={lanes} timezone={timezone} staff={staff} customers={customers} leadOwners={leadOwners}
           onSelect={(booking) => setSelection({ kind: 'detail', booking })}
           onCreate={canCreate && branch ? newBooking : undefined}
-          nextPage={bookingQuery.hasNextPage ? () => { void bookingQuery.fetchNextPage(); } : undefined} loading={bookingQuery.isLoading || bookingQuery.isFetchingNextPage}/></>}
+          nextPage={bookingQuery.hasNextPage ? () => { void bookingQuery.fetchNextPage(); } : undefined} loading={bookingQuery.isLoading || bookingQuery.isFetchingNextPage}/>}
+        {section === 'bank-transfers' && permissions.includes('RECORD_PAYMENT') && <BankTransferReviews token={token} timezone={timezone} onChanged={refresh} onViewBooking={(id) => { void openLinkedBooking(id); }}/>}
         {section === 'invoices' && <Invoices token={token} permissions={permissions} bookings={bookings}
           branches={branches} onConnect={signIn} onChanged={refresh}
           onViewBooking={!staff || permissions.includes('MANAGE_BOOKINGS') || permissions.includes('VIEW_BOOKINGS')
