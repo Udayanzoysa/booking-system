@@ -60,9 +60,14 @@ export class CustomersService {
 
   async own(tenantId: string, userId: string) {
     const { user, ...customer } = await this.prisma.customer.findUniqueOrThrow({
-      where: { tenantId_userId: { tenantId, userId } }, include: { user: { select: { googleSubject: true } } },
+      where: { tenantId_userId: { tenantId, userId } },
+      include: { user: { select: { googleSubject: true, passwordHash: true } } },
     });
-    return { ...customer, googleLinked: Boolean(user?.googleSubject) };
+    return {
+      ...customer,
+      googleLinked: Boolean(user?.googleSubject),
+      hasPassword: Boolean(user?.passwordHash),
+    };
   }
 
   updateOwn(tenantId: string, userId: string, dto: UpdateOwnCustomerDto) {

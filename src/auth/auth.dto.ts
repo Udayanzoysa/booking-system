@@ -3,6 +3,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Length,
@@ -36,6 +37,17 @@ export class LoginDto extends EmailDto {
   @IsString()
   @Length(1, 128)
   password!: string;
+}
+
+export class ChangePasswordDto {
+  @IsOptional()
+  @IsString()
+  @Length(1, 128)
+  currentPassword?: string;
+
+  @IsString()
+  @Length(8, 128)
+  newPassword!: string;
 }
 
 export class GoogleLoginDto {

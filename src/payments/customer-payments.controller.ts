@@ -19,6 +19,10 @@ export class CustomerPaymentsController {
   @Header('Cache-Control', 'private, no-store')
   options(@CurrentUser() principal: AuthPrincipal) { return this.payments.options(principal); }
 
+  @Get('my-history')
+  @Header('Cache-Control', 'private, no-store')
+  myHistory(@CurrentUser() principal: AuthPrincipal) { return this.payments.myHistory(principal); }
+
   @Get('settings')
   @RequirePermissions(PermissionCode.MANAGE_TENANT)
   settings(@CurrentUser() principal: AuthPrincipal) { return this.payments.settings(principal); }

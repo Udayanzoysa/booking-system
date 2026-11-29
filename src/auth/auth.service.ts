@@ -13,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PermissionCode, WEB_CUSTOMER_ROLE_NAME } from '../rbac/permissions';
 import { isSampleDatabase } from '../sample-database';
 import type { AuthPrincipal } from './auth-principal';
-import { CreateStaffDto, GoogleLoginDto, ListStaffDto, LoginDto, RegisterDto, type DemoAccount } from './auth.dto';
+import { ChangePasswordDto, CreateStaffDto, GoogleLoginDto, ListStaffDto, LoginDto, RegisterDto, type DemoAccount } from './auth.dto';
 import { hashPassword, verifyPassword } from './password';
 import { GoogleIdentityVerifier } from './google-identity-verifier';
 
@@ -205,6 +205,21 @@ export class AuthService {
       return current;
     }).catch(handleDuplicateEmail);
     return this.signAccessToken(user.id, user.tenantId, 'google');
+  }
+
+  async changePassword(principal: AuthPrincipal, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { tenantId_id: { tenantId: principal.tenantId, id: principal.userId } },
+      select: { id: true, isActive: true, passwordHash: true },
+    });
+    if (!user?.isActive) throw new UnauthorizedException('Inactive or unknown account');
+    if (user.passwordHash) {
+      const ok = dto.currentPassword ? await verifyPassword(dto.currentPassword, user.passwordHash) : false;
+      if (!ok) throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await hashPassword(dto.newPassword);
+    await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    return { updated: true };
   }
 
   async listStaff(tenantId: string, query: ListStaffDto) {

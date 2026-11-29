@@ -434,6 +434,57 @@ export class CustomerPaymentsService {
     })).map(view);
   }
 
+  async myHistory(principal: AuthPrincipal) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { tenantId_userId: { tenantId: principal.tenantId, userId: principal.userId } },
+      select: { id: true },
+    });
+    if (!customer) return { transactions: [], slips: [] };
+    const [transactions, slips] = await Promise.all([
+      this.prisma.paymentTransaction.findMany({
+        where: { tenantId: principal.tenantId, booking: { customerId: customer.id } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        select: {
+          id: true, bookingId: true, type: true, status: true, method: true, amount: true, currency: true,
+          processedAt: true, createdAt: true,
+          booking: {
+            select: {
+              id: true, status: true, paymentStatus: true,
+              slot: { select: { startsAt: true, endsAt: true, lane: { select: { name: true, branch: { select: { timeZone: true } } } } } },
+            },
+          },
+        },
+      }),
+      this.prisma.bankTransferSlip.findMany({
+        where: { tenantId: principal.tenantId, booking: { customerId: customer.id } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        select: slipSelect,
+      }),
+    ]);
+    return {
+      transactions: transactions.map((tx) => ({
+        id: tx.id,
+        bookingId: tx.bookingId,
+        type: tx.type,
+        status: tx.status,
+        method: tx.method,
+        amount: tx.amount.toString(),
+        currency: tx.currency,
+        processedAt: tx.processedAt,
+        createdAt: tx.createdAt,
+        bookingStatus: tx.booking.status,
+        paymentStatus: tx.booking.paymentStatus,
+        laneName: tx.booking.slot?.lane?.name,
+        startsAt: tx.booking.slot?.startsAt,
+        endsAt: tx.booking.slot?.endsAt,
+        timeZone: tx.booking.slot?.lane?.branch?.timeZone,
+      })),
+      slips: slips.map(view),
+    };
+  }
+
   async listSlips(principal: AuthPrincipal, dto: BankSlipListDto) {
     return (await this.prisma.bankTransferSlip.findMany({
       where: { tenantId: principal.tenantId, status: dto.status }, orderBy: { createdAt: 'desc' }, take: 100, select: slipSelect,

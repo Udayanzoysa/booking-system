@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { CurrentUser, Public } from './auth.decorators';
 import type { AuthPrincipal } from './auth-principal';
-import { DemoLoginDto, GoogleLoginDto, LoginDto, RegisterDto } from './auth.dto';
+import { ChangePasswordDto, DemoLoginDto, GoogleLoginDto, LoginDto, RegisterDto } from './auth.dto';
 import { googleClientId } from './google-identity-verifier';
 import { AuthService } from './auth.service';
 
@@ -34,6 +34,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   linkGoogle(@CurrentUser() principal: AuthPrincipal, @Body() dto: GoogleLoginDto) {
     return this.auth.linkGoogle(principal, dto);
+  }
+
+  @Post('password')
+  @HttpCode(HttpStatus.OK)
+  changePassword(@CurrentUser() principal: AuthPrincipal, @Body() dto: ChangePasswordDto) {
+    return this.auth.changePassword(principal, dto);
   }
 
   @Public()

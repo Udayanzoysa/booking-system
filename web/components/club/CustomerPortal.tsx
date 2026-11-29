@@ -1,14 +1,13 @@
 'use client';
 
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Download, Eye, EyeOff, LogOut, MessageCircle, Phone, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, LogOut, Phone, User, UserCircle2, X, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 import { api, ApiError, apiOrigin, json } from '../../lib/api';
 import { branchMidnight, civilDay, shiftDay } from '../../lib/dates';
 import { bookingSlotsByIds, contiguousBookingSlots } from '../../lib/booking-range';
-import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from '../../lib/booking-invoice-pdf';
 import { LanguageToggle, useLanguage } from '../../lib/i18n';
 import { BookingDialog, bookingState, formatBookingMoney, type Booking, type BookingActions, type BookingDialogMode } from '../BookingDialog';
 import type { CalendarLane, CalendarSlot } from '../Calendar';
@@ -17,12 +16,13 @@ import { CustomerCalendar } from './CustomerCalendar';
 import { CustomerCheckout } from './CustomerCheckout';
 import { GoogleSignIn } from './GoogleSignIn';
 import { CustomerBookingPanel } from './CustomerBookingPanel';
+import { CustomerProfilePanel } from './CustomerProfilePanel';
 
 type PortalProps = { initialSport?: string; initialNow?: number; tenantSlug: string; branchId?: string };
 type Session = { token: string; name: string; tenantSlug: string };
 type Principal = { userId: string; tenantId: string; permissions: string[]; expiresAt: number; displayName: string; tenantSlug: string };
 type SessionResponse = { session: Session; principal: Principal };
-type Customer = { id: string; name: string; phone?: string | null; walletBalance: string; userId: string; googleLinked?: boolean };
+type Customer = { id: string; name: string; email?: string | null; phone?: string | null; walletBalance: string; userId: string; googleLinked?: boolean; hasPassword?: boolean };
 type Branch = { id: string; code: string; name: string; timeZone: string };
 type PublicArena = { name: string; currency: string; contactPhone: string; branches: Branch[] };
 type Availability = { branchId: string; timeZone: string; currency: string; lanes: CalendarLane[]; slots: CalendarSlot[] };
@@ -69,7 +69,9 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   const [date, setDate] = useState('');
   const [chosenSlotId, setChosenSlotId] = useState('');
   const [chosenEndSlotId, setChosenEndSlotId] = useState('');
-  const [tab, setTab] = useState<'slots' | 'bookings'>('slots');
+  const [tab, setTab] = useState<'slots' | 'bookings' | 'profile'>('slots');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [selection, setSelection] = useState<BookingDialogMode | null>(null);
   const [pendingSlotIds, setPendingSlotIds] = useState<string[] | null>(null);
@@ -90,6 +92,16 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     return () => controller.abort();
   }, [customerTenant]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setProfileMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setProfileMenuOpen(false); };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('mousedown', onPointerDown); document.removeEventListener('keydown', onKeyDown); };
+  }, [profileMenuOpen]);
   useEffect(() => {
     const payment = new URLSearchParams(window.location.search).get('payment');
     if (payment === 'return' || payment === 'cancel') {
@@ -278,10 +290,59 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     <p className="cp-help">{t('needHelpBooking')} <a href={contactHref}>{t('callClub')} {contactPhone}</a></p>
   </section>;
   return <div className="customer-portal cp-customer-booking">
-    <header className="cp-header"><Link href="/" className="cp-wordmark" aria-label="Strikz Club home"><i aria-hidden="true"><b/><b/><b/></i>STRIKZ <span>CLUB</span></Link><nav aria-label="Booking navigation"><LanguageToggle className="is-dark"/><Link href="/"><ArrowLeft size={15}/> {t('backToClub')}</Link>{session ? <button type="button" disabled={authPending} onClick={() => void clearSession()}><LogOut size={15}/> {t('signOut')}</button> : <button type="button" className="cp-player-sign-in" onClick={() => setAuthOpen(true)}>{t('playerSignIn')} <ArrowRight size={15}/></button>}</nav></header>
-    <main className="cp-main"><div className="cp-page-top"><div className="cp-heading"><p className="cp-eyebrow">{t('eyebrowArena')}</p><h1>{t('bookHeading1')}<em>{t('bookHeading2')}</em></h1><p>{t('bookSubheading')}</p></div><div className="cp-workspace-tabs" role="group" aria-label="Booking pages"><button type="button" className={tab === 'slots' ? 'active' : ''} onClick={() => setTab('slots')}>{t('tabBookSession')}</button><button type="button" className={tab === 'bookings' ? 'active' : ''} onClick={myBookings}>{t('tabMyBookings')}</button></div></div>
+    <header className="cp-header">
+      <Link href="/" className="cp-wordmark" aria-label="Strikz Club home"><i aria-hidden="true"><b/><b/><b/></i>STRIKZ <span>CLUB</span></Link>
+      <nav aria-label="Booking navigation">
+        <LanguageToggle className="is-dark"/>
+        <Link href="/"><ArrowLeft size={15}/> {t('backToClub')}</Link>
+        {session ? (
+          <div className="cp-profile-menu-wrap" ref={profileMenuRef}>
+            <button type="button" className="cp-profile-trigger" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}>
+              <UserCircle2 size={17}/>
+              <span>{profile.data?.name ?? session.name}</span>
+              <ChevronDown size={14}/>
+            </button>
+            {profileMenuOpen && (
+              <div className="cp-profile-menu" role="menu">
+                <div className="cp-profile-menu-head">
+                  <strong>{profile.data?.name ?? session.name}</strong>
+                  {profile.data?.email && <span>{profile.data.email}</span>}
+                </div>
+                <button type="button" role="menuitem" onClick={() => { myBookings(); setProfileMenuOpen(false); }}>
+                  <CalendarDays size={15}/> {t('tabMyBookings')}
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setTab('profile'); setProfileMenuOpen(false); }}>
+                  <User size={15}/> {t('tabMyProfile')}
+                </button>
+                {signedIn && (profile.data?.googleLinked ? (
+                  <div className="cp-profile-menu-google"><Check size={14}/> {t('googleConnected')}</div>
+                ) : (
+                  <button type="button" role="menuitem" onClick={() => { setGoogleNotice(''); setGoogleLinkOpen(true); setProfileMenuOpen(false); }}>
+                    <Check size={15}/> {t('connectGoogle')}
+                  </button>
+                ))}
+                <hr/>
+                <button type="button" role="menuitem" className="is-danger" disabled={authPending} onClick={() => { setProfileMenuOpen(false); void clearSession(); }}>
+                  <LogOut size={15}/> {t('signOut')}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button type="button" className="cp-player-sign-in" onClick={() => setAuthOpen(true)}>{t('playerSignIn')} <ArrowRight size={15}/></button>
+        )}
+      </nav>
+    </header>
+    <main className="cp-main">
+      <div className="cp-page-top">
+        <div className="cp-heading"><p className="cp-eyebrow">{t('eyebrowArena')}</p><h1>{t('bookHeading1')}<em>{t('bookHeading2')}</em></h1><p>{t('bookSubheading')}</p></div>
+        <div className="cp-workspace-tabs" role="group" aria-label="Booking pages">
+          <button type="button" className={tab === 'slots' ? 'active' : ''} onClick={() => setTab('slots')}>{t('tabBookSession')}</button>
+          <button type="button" className={tab === 'bookings' ? 'active' : ''} onClick={myBookings}>{t('tabMyBookings')}</button>
+          {signedIn && <button type="button" className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>{t('tabMyProfile')}</button>}
+        </div>
+      </div>
       {!customerTenant ? <section className="cp-state-card"><Phone size={25}/><h2>{t('arrangeTitle')}</h2><p>{t('arrangeDesc')}</p><a href={contactHref} className="cp-primary">{contactPhone}</a></section> : <>
-        {signedIn && <div className="cp-account-bar"><span><Check size={16}/> {profile.data?.name}</span><div className="cp-account-actions">{profile.data?.googleLinked ? <span className="cp-google-connected"><Check size={14}/>{t('googleConnected')}</span> : <button className="cp-google-connect" type="button" onClick={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}>{t('connectGoogle')}</button>}</div></div>}
         {googleNotice && <p className="cp-google-success" role="status"><Check size={15}/>{googleNotice}</p>}
         {futsal && <p className="cp-sport-note">{t('futsalComingSoon')} <a href={contactHref}>{contactPhone}</a>.</p>}
         {paymentReturn && <div className="cp-payment-return" role="status"><Clock3 size={18}/><span>{paymentReturn}</span><button type="button" onClick={() => setPaymentReturn('')}>Dismiss</button></div>}
@@ -289,7 +350,9 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
         {tab === 'slots' ? <div className="cp-booking-layout">
           <div className="cp-calendar-pane">{arena.isPending || availability.isFetching && !availability.data ? <section className="cp-state-card" role="status"><CalendarDays size={26}/><p>Finding your next session…</p></section> : !branch ? <section className="cp-state-card"><CalendarDays size={26}/><h2>Sessions are being prepared</h2><p>Contact the club to arrange your booking.</p><a href={contactHref} className="cp-primary">Call the club</a></section> : <CustomerCalendar date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} lanes={lanes} slots={availability.data?.slots ?? []} selectedSlotId={chosenSlot?.id} selectedSlotIds={chosenSlots.length ? chosenSlots.map(slot => slot.id) : chosenSlot ? [chosenSlot.id] : []} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={availability.isFetching} onDateChange={changeDate} onRefresh={refresh} onSlotSelect={slot => changeStart(slot.id)} onRangeSelect={rangeSelect}/>}</div>
           <CustomerBookingPanel branches={branches} branchId={branch?.id ?? ''} date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} slots={availability.data?.slots ?? []} selectedSlot={chosenSlot} selectedSlots={chosenSlots} endSlots={endSlots} selectedEndSlotId={selectedEndSlotId} signedIn={signedIn} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={arena.isPending || availability.isFetching && !availability.data} contactPhone={contactPhone} contactHref={contactHref} onBranchChange={id => { setSelectedBranch(id); setDate(''); changeStart(''); }} onDateChange={changeDate} onSlotChange={changeStart} onEndSlotChange={changeEnd} onContinue={selectSlot}/>
-        </div> : !signedIn ? <section className="cp-state-card"><CalendarDays size={27}/><h2>Your sessions, all in one place</h2><p>Sign in to see payment balances and transfer slip updates.</p><button className="cp-primary" onClick={() => setAuthOpen(true)}>{t('playerSignIn')}<ArrowRight size={16}/></button></section> : <section className="cp-bookings" aria-label="Your bookings">
+        </div> : !signedIn ? <section className="cp-state-card"><CalendarDays size={27}/><h2>Your sessions, all in one place</h2><p>Sign in to see payment balances and transfer slip updates.</p><button className="cp-primary" onClick={() => setAuthOpen(true)}>{t('playerSignIn')}<ArrowRight size={16}/></button></section> : tab === 'profile' ? (
+          <CustomerProfilePanel token={token!} profile={profile.data!} timeZone={timeZone} onProfileUpdated={refresh} onOpenGoogleLink={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}/>
+        ) : <section className="cp-bookings" aria-label="Your bookings">
           <div className="cp-booking-list-heading"><h2>{showHistory ? t('allYourBookings') : t('currentUpcoming')}</h2><button type="button" className="cp-text-link" onClick={() => setShowHistory(!showHistory)}>{showHistory ? t('showUpcoming') : t('includeHistory')}</button></div>
           {reservations.isPending && <p role="status">{t('loadingBookings')}</p>}
           {!reservations.isPending && !visibleBookings.length && <div className="cp-state-card"><CalendarDays size={26}/><h2>{showHistory ? t('noBookingsYet') : t('noUpcoming')}</h2><p>Choose an available Full Turf session on the calendar.</p><button className="cp-primary" onClick={() => setTab('slots')}>{t('findSession')}<ArrowRight size={16}/></button></div>}
@@ -297,7 +360,7 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
           {reservations.hasNextPage && <button className="cp-secondary" disabled={reservations.isFetchingNextPage} onClick={() => void reservations.fetchNextPage()}>{reservations.isFetchingNextPage ? 'Loading…' : 'Load more bookings'}</button>}
         </section>}
       </>}
-    </main><footer className="cp-footer"><span>STRIKZ CLUB · Pitipana, Homagama</span><a href={contactHref}><Phone size={14}/> {contactPhone}</a></footer>
+    </main>
     {authOpen && !signedIn && <PortalModal title="Player account" onClose={() => { if (!authPending) { setAuthOpen(false); setPendingSlotIds(null); } }}>{authContent}</PortalModal>}
     {signedIn && !profile.isPending && !profile.data?.phone && (
       <PortalModal title={t('completeProfileTitle')} lockClose onClose={() => undefined}>

@@ -209,6 +209,14 @@ async function main() {
     const customerBookings = await get('/bookings?limit=30', customer);
     assert.equal(customerBookings.bookings.find(booking=>booking.id===one.id).latestBankTransferSlip.status, 'APPROVED');
     assert.equal((await get('/bookings?limit=30', other)).bookings.length,0);
+    assert.equal(playerProfile.hasPassword, true);
+    const myHistory = await get('/payments/my-history', customer);
+    assert.equal(myHistory.transactions.length, 3);
+    assert.equal(myHistory.slips.length, 3);
+    assert.equal((await get('/payments/my-history', other)).transactions.length, 0);
+    await request('/auth/password', customer, { currentPassword: 'WrongPassword123', newPassword: 'NewPassword-Check-1!' }, 'POST', 401);
+    assert.equal((await request('/auth/password', customer, { currentPassword: password, newPassword: 'NewPassword-Check-1!' }, 'POST', 200)).updated, true);
+    assert.ok((await request('/auth/login', null, { tenantSlug: slug, email: 'player@example.test', password: 'NewPassword-Check-1!' }, 'POST', 200)).accessToken);
     await prisma.bankTransferSlip.update({where:{id:slip.id},data:{storagePath:null,attachment:new Uint8Array(png)}});
     assert.ok(Buffer.from(await get('/payments/bank-transfer-slips/' + slip.id + '/attachment', customer)).equals(png));
     await prisma.bankTransferSlip.update({where:{id:slip.id},data:{storagePath:stored.storagePath,attachment:null}});
