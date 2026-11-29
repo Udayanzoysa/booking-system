@@ -144,7 +144,7 @@ button:disabled{cursor:not-allowed;opacity:.57}
 @media(max-width:540px){.bank-review-header{align-items:flex-start;flex-direction:column;gap:12px}.bank-review-tools{width:100%;justify-content:flex-end}.bank-review-tools label{margin-right:auto}.bank-review-actions{align-items:flex-start;flex-direction:column;gap:8px}.bank-review-dialog form{padding:18px}}
 
 .lang-switch{display:inline-flex;align-items:center;border:1px solid #d7e2ec;border-radius:999px;background:#f4f8fb;padding:2px;gap:2px;flex:none}
-.lang-switch button{border:0;background:transparent;color:#4a607a;font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;line-height:1.2}
+.lang-switch button{border:0;background:transparent;color:#4a607a;font-size:10.5px;font-weight:750;padding:3px 7px;min-height:0;border-radius:999px;line-height:1.15;cursor:pointer}
 .lang-switch button[aria-pressed=true]{background:#0f172a;color:#fff}
 .lang-switch.is-dark{border-color:#44513f;background:#1a2018}
 .lang-switch.is-dark button{color:#cbd5c3}

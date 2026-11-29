@@ -151,14 +151,19 @@
   column-gap: 20px;
 }
 .club-site .clubHeaderBrand { grid-area: brand; justify-self: start; }
-.club-site .clubHeaderBook {
+.club-site .clubHeaderTools {
   grid-area: book;
   justify-self: end;
   display: inline-flex;
   align-items: center;
-  min-height: 42px;
-  gap: 18px;
-  padding: 0 18px;
+  gap: 10px;
+}
+.club-site .clubHeaderBook {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 14px;
+  padding: 0 16px;
   color: #151810;
   background: var(--lime);
   border: none;
@@ -195,10 +200,11 @@
 @media (max-width: 760px) {
   .club-site { --header-height: 64px; }
   .club-site .clubHeaderInner {
-    grid-template-columns: 1fr auto auto;
-    grid-template-areas: "brand book toggle";
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand book";
     column-gap: clamp(6px, 2vw, 12px);
   }
+  .club-site .clubHeaderTools { gap: 6px; }
   .club-site .clubHeaderBrand { gap: 8px; }
   .club-site .clubHeaderBrand strong { font-size: clamp(22px, 6vw, 30px); }
   .club-site .clubHeaderBook { min-height: 40px; padding: 0 12px; gap: 8px; font-size: 13px; }
