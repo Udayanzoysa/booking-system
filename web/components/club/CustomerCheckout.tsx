@@ -41,8 +41,10 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   const slips = useQuery({ queryKey: ['customer', token, 'slips', booking.id], queryFn: ({ signal }) => api<Slip[]>('/payments/' + booking.id + '/bank-transfer-slips', token, { signal }), refetchInterval: 10_000 });
   const balance = Number(booking.balanceDue);
   const deposit = Number((booking as Booking & { depositRequired?: string }).depositRequired ?? '0');
-  const minimumPayment = deposit > 0 ? Math.max(0.01, Math.min(balance, deposit - Number(booking.amountPaid))) : balance;
-  const hasAdvanceChoice = minimumPayment < balance;
+  const paid = Number(booking.amountPaid);
+  const remainingDeposit = paid <= 0 && deposit > 0 ? Math.min(balance, deposit) : 0;
+  const minimumPayment = remainingDeposit > 0 ? remainingDeposit : balance;
+  const hasAdvanceChoice = paid <= 0 && remainingDeposit > 0 && minimumPayment < balance;
   const active = (booking.status === 'CONFIRMED' || booking.status === 'HELD' && Boolean(booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) > now))
     && (!booking.slot || Date.parse(booking.slot.startsAt) > now);
   const bank = options.data?.bankTransfer;
