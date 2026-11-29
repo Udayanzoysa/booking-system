@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type For
 import { api, json } from '../lib/api';
 import { civilDay, shiftDay, weekStart } from '../lib/dates';
 import { demoCustomers, demoDay, demoLanes, demoStaff } from '../lib/demo';
+import { PaginationBar } from './PaginationBar';
 
 export type OperationsSection = 'lanes' | 'pricing' | 'roster' | 'customers' | 'access' | 'policies';
 
@@ -708,19 +709,32 @@ function Customers() {
   const { demo, token } = useOps();
   const canEdit = useAccess('MANAGE_CUSTOMERS');
   const canReveal = useAccess('VIEW_CUSTOMER_PHONE');
-  const [filter, setFilter] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [customerModal, setCustomerModal] = useState<{ open: true; customer?: Customer } | null>(null);
   const [revealed, setRevealed] = useState<{ id: string; phone: string | null }>();
   const [pendingPhone, setPendingPhone] = useState<string>();
   const [phoneError, setPhoneError] = useState('');
-  const [pages, setPages] = useState<string[]>([]);
-  const cursor = pages.at(-1);
-  const customers = useResource<{ customers: Customer[]; nextCursor: string | null }>(canEdit && ('/customers' + (cursor ? `?after=${cursor}` : '')));
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const queryParams = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (appliedSearch) queryParams.set('search', appliedSearch);
+  const customers = useResource<{
+    customers: Customer[];
+    nextCursor: string | null;
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  }>(canEdit && `/customers?${queryParams.toString()}`);
   const tenant = useResource<Tenant>(canEdit && '/tenants/current');
   const currency = demo ? 'LKR' : tenant.data?.currency;
-  const rows = demo ? sampleCustomers : customers.data?.customers ?? [];
-  const query = filter.trim().toLowerCase();
-  const visible = rows.filter((row) => row.name.toLowerCase().includes(query) || row.email?.toLowerCase().includes(query) || row.phone?.includes(query));
+  const rows = demo
+    ? sampleCustomers.filter((row) => !appliedSearch || row.name.toLowerCase().includes(appliedSearch.toLowerCase()))
+    : customers.data?.customers ?? [];
+  const total = demo ? rows.length : (customers.data?.total ?? rows.length);
+  const totalPages = demo ? Math.max(1, Math.ceil(total / limit)) : (customers.data?.totalPages ?? 1);
+  const visible = demo ? rows.slice((page - 1) * limit, page * limit) : rows;
 
   async function reveal(id: string) {
     setPhoneError('');
@@ -736,19 +750,35 @@ function Customers() {
     }
   }
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAppliedSearch(searchInput.trim());
+    setPage(1);
+  }
+
   return (
     <div className="ops-layout">
       <ShellCard
         title="Customer directory"
         action={
-          <div className="ops-card-actions">
-            <input aria-label="Filter this page" placeholder="Search this page" value={filter} onChange={(event) => setFilter(event.target.value)} />
+          <form className="ops-card-actions" onSubmit={submitSearch}>
+            <input aria-label="Search customers" placeholder="Search name, email or phone" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
+            <button type="submit" className="ops-button" style={{ minHeight: '34px', padding: '0 11px' }}>Search</button>
+            {(appliedSearch || searchInput) && (
+              <button
+                type="button"
+                className="ops-text-button"
+                onClick={() => { setSearchInput(''); setAppliedSearch(''); setPage(1); }}
+              >
+                Clear
+              </button>
+            )}
             {canEdit && (
               <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setCustomerModal({ open: true })}>
                 <Plus size={15} /> New customer
               </button>
             )}
-          </div>
+          </form>
         }
       >
         <ResourceState resource={customers} />
@@ -763,13 +793,17 @@ function Customers() {
               <td>{currency && currency + ' '}{Number(row.walletBalance).toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
               {canEdit && <td><button type="button" className="ops-icon-button" aria-label={`Edit ${row.name}`} onClick={() => setCustomerModal({ open: true, customer: row })}><Pencil size={15} /></button></td>}
             </tr>
-          ))}</tbody></table></div> : !customers.isLoading && !customers.error && <Notice>{canEdit || demo ? 'No customers match this page.' : 'You need customer access to view the directory.'}</Notice>}
-        {(pages.length > 0 || customers.data?.nextCursor) && <div className="ops-inline">
-          <button type="button" className="ops-button" disabled={!pages.length} onClick={() => setPages(pages.slice(0, -1))}>Previous</button>
-          <button type="button" className="ops-button" disabled={!customers.data?.nextCursor} onClick={() => {
-            if (customers.data?.nextCursor) setPages([...pages, customers.data.nextCursor]);
-          }}>Next</button>
-        </div>}
+          ))}</tbody></table></div> : !customers.isLoading && !customers.error && <Notice>{canEdit || demo ? 'No customers match this search.' : 'You need customer access to view the directory.'}</Notice>}
+        <PaginationBar
+          page={demo ? page : (customers.data?.page ?? page)}
+          totalPages={totalPages}
+          total={total}
+          limit={demo ? limit : (customers.data?.limit ?? limit)}
+          disabled={customers.isLoading}
+          itemLabel="customers"
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => { setLimit(nextLimit); setPage(1); }}
+        />
       </ShellCard>
       {customerModal && canEdit && (
         <OpsModal title={customerModal.customer ? 'Edit customer' : 'New customer'} onClose={() => setCustomerModal(null)}>

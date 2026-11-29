@@ -4,6 +4,7 @@ import { CalendarDays, ChevronRight, Hash, ListFilter, Plus, Search, User, X } f
 import { useEffect, useState, type FormEvent } from "react";
 import { bookingLabel, bookingState, formatBookingDate, formatBookingMoney, formatBookingTime, type Booking, type BookingOption } from "./BookingDialog";
 import type { CalendarLane } from "./Calendar";
+import { PaginationBar } from "./PaginationBar";
 
 export type BookingFilterStatus = "all" | "confirmed" | "held" | "past";
 export type BookingPaymentFilter = "all" | Booking["paymentStatus"];
@@ -37,6 +38,14 @@ export type BookingListProps = {
   leadOwners?: BookingOption[];
   filters?: BookingFilters;
   onSearch?: (next: BookingFilters) => void;
+  pagination?: {
+    page: number;
+    totalPages: number;
+    total: number;
+    limit: number;
+    onPageChange: (page: number) => void;
+    onLimitChange: (limit: number) => void;
+  };
 };
 
 const paymentLabels: Record<Booking["paymentStatus"], string> = {
@@ -68,7 +77,7 @@ function matchesCustomer(booking: Booking, customers: BookingOption[], rawQuery:
 
 export function BookingList({
   bookings, lanes, timezone, staff, onSelect, onCreate, nextPage, loading, customers = [], leadOwners = [],
-  filters, onSearch,
+  filters, onSearch, pagination,
 }: BookingListProps) {
   const [localApplied, setLocalApplied] = useState<BookingFilters>(filters ?? emptyBookingFilters);
   const applied = filters ?? localApplied;
@@ -233,11 +242,24 @@ export function BookingList({
         <strong>{loading ? "Searching bookings…" : filtered ? "No bookings match your search criteria" : "No bookings to show"}</strong>
         {!loading && filtered && <button type="button" className="bk-text-action" onClick={clearAll}>Clear filters</button>}
       </div>}
-      {nextPage && <div className="bk-list-footer">
-        <button type="button" className="bk-secondary" onClick={nextPage} disabled={loading}>
-          {loading ? "Loading…" : "Load more"}
-        </button>
-      </div>}
+      {pagination ? (
+        <PaginationBar
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={pagination.limit}
+          disabled={loading}
+          itemLabel="bookings"
+          onPageChange={pagination.onPageChange}
+          onLimitChange={pagination.onLimitChange}
+        />
+      ) : nextPage && (
+        <div className="bk-list-footer">
+          <button type="button" className="bk-secondary" onClick={nextPage} disabled={loading}>
+            {loading ? "Loading…" : "Load more"}
+          </button>
+        </div>
+      )}
     </div>
   </section>;
 }

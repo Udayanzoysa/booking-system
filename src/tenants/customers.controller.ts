@@ -22,7 +22,7 @@ export class CustomersController {
   @Get()
   @RequirePermissions(PermissionCode.MANAGE_CUSTOMERS)
   list(@CurrentUser() user: AuthPrincipal, @Query() query: CustomerListQueryDto) {
-    return this.customers.list(user.tenantId, query.after);
+    return this.customers.list(user.tenantId, query);
   }
 
   @Get(':customerId')

@@ -33,7 +33,7 @@ const management = [
 type Section = DashboardSection;
 type Branch = { id: string; code?: string; name: string; timeZone: string; isActive?: boolean; webLeadOwnerId?: string };
 type Grid = { branchId: string; timeZone: string; currency: string; lanes: CalendarLane[]; slots: CalendarSlot[] };
-type BookingPage = { bookings: Booking[]; nextCursor: string | null };
+type BookingPage = { bookings: Booking[]; nextCursor: string | null; total?: number; page?: number; limit?: number; totalPages?: number };
 type StaffRecord = { id: string; displayName: string };
 
 const statusItems = new Set(['HELD', 'PAID', 'RESERVED']);
@@ -59,6 +59,8 @@ export default function Workspace({
   const [branchId, setBranchId] = useState('');
   const [drawer, setDrawer] = useState(false);
   const [bookingFilters, setBookingFilters] = useState<BookingFilters>(emptyBookingFilters);
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingLimit, setBookingLimit] = useState(10);
   const [selection, setSelection] = useState<BookingDialogMode | null>(null);
   const [bookingInvoice, setBookingInvoice] = useState<string | null>(null);
   const linkedBookingRequest = useRef<AbortController | null>(null);
@@ -93,12 +95,20 @@ export default function Workspace({
     refetchInterval: connected ? false : 30_000,
   });
   const bookingQuery = useInfiniteQuery({
-    queryKey: ['session', token, 'bookings', bookingFilters],
-    enabled: signedIn,
+    queryKey: ['session', token, 'bookings', 'infinite'],
+    enabled: signedIn && section === 'invoices',
     initialPageParam: '',
-    queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ limit: '100' });
-      if (pageParam) params.set('cursor', pageParam);
+    queryFn: ({ pageParam }) => api<BookingPage>('/bookings?limit=100' + (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''), token),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const adminBookingsQuery = useQuery({
+    queryKey: ['session', token, 'bookings', 'page', bookingPage, bookingLimit, bookingFilters],
+    enabled: signedIn && section === 'bookings',
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(bookingPage),
+        limit: String(bookingLimit),
+      });
       if (bookingFilters.bookingId) params.set('bookingId', bookingFilters.bookingId);
       if (bookingFilters.customerQuery) params.set('customerQuery', bookingFilters.customerQuery);
       if (bookingFilters.status !== 'all') params.set('status', bookingFilters.status);
@@ -106,7 +116,6 @@ export default function Workspace({
       if (bookingFilters.leadOwnerId) params.set('leadOwnerId', bookingFilters.leadOwnerId);
       return api<BookingPage>('/bookings?' + params.toString(), token);
     },
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const weekBookings = useQuery({
     queryKey: ['session', token, 'bookings', 'calendar', branch?.id, week, timezone],
@@ -397,12 +406,21 @@ export default function Workspace({
                 onNewBooking={newBooking} canBook={canCreate && Boolean(branch)}
                 loading={branchQuery.isLoading || gridQuery.isLoading} />}
         </>}
-        {section === 'bookings' && <BookingList bookings={bookings.filter((item) => !item.id.startsWith('released-'))}
+        {section === 'bookings' && <BookingList bookings={(adminBookingsQuery.data?.bookings ?? []).filter((item) => !item.id.startsWith('released-'))}
           lanes={lanes} timezone={timezone} staff={staff} customers={customers} leadOwners={leadOwners}
-          filters={bookingFilters} onSearch={setBookingFilters}
+          filters={bookingFilters}
+          onSearch={(next) => { setBookingFilters(next); setBookingPage(1); }}
           onSelect={(booking) => setSelection({ kind: 'detail', booking })}
           onCreate={canCreate && branch ? newBooking : undefined}
-          nextPage={bookingQuery.hasNextPage ? () => { void bookingQuery.fetchNextPage(); } : undefined} loading={bookingQuery.isLoading || bookingQuery.isFetchingNextPage}/>}
+          pagination={{
+            page: adminBookingsQuery.data?.page ?? bookingPage,
+            totalPages: adminBookingsQuery.data?.totalPages ?? 1,
+            total: adminBookingsQuery.data?.total ?? 0,
+            limit: adminBookingsQuery.data?.limit ?? bookingLimit,
+            onPageChange: setBookingPage,
+            onLimitChange: (nextLimit) => { setBookingLimit(nextLimit); setBookingPage(1); },
+          }}
+          loading={adminBookingsQuery.isLoading || adminBookingsQuery.isFetching}/>}
         {section === 'bank-transfers' && permissions.includes('RECORD_PAYMENT') && <BankTransferReviews token={token} timezone={timezone} onChanged={refresh} onViewBooking={(id) => { void openLinkedBooking(id); }}/>}
         {section === 'invoices' && <Invoices token={token} permissions={permissions} bookings={bookings}
           branches={branches} onConnect={signIn} onChanged={refresh}

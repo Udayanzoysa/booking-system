@@ -128,41 +128,69 @@ export class BookingsService {
     if (dto.paymentStatus) filters.push({ paymentStatus: dto.paymentStatus });
     if (dto.leadOwnerId && canSeeNames) filters.push({ leadOwnerId: dto.leadOwnerId.toLowerCase() });
 
+    const fullWhere: Prisma.BookingWhereInput = {
+      ...where,
+      ...(filters.length ? { AND: filters } : {}),
+      slot: range || dto.branchId ? {
+        startsAt: range ? { lt: range.endsAt } : undefined,
+        endsAt: range ? { gt: range.startsAt } : undefined,
+        lane: dto.branchId ? { branchId: dto.branchId } : undefined,
+      } : undefined,
+    };
+    const include = {
+      slot: { ...slotDetails },
+      leadOwner: { select: { displayName: true } },
+      creator: { select: { displayName: true } },
+      customer: canSeeNames ? { select: { name: true, email: true, phone: true } } : false,
+      bankTransferSlips: { orderBy: { createdAt: 'desc' as const }, take: 1, select: { id: true, status: true, reviewNote: true, amount: true, createdAt: true } },
+    };
+
+    const mapBooking = ({ leadOwner, creator, customer, bankTransferSlips, slot, ...booking }: Prisma.BookingGetPayload<{ include: typeof include }>) => ({
+      ...this.summary(booking),
+      slot: { id: slot.id, laneId: slot.laneId, startsAt: slot.startsAt, endsAt: slot.endsAt, laneName: slot.lane.name, timeZone: slot.lane.branch.timeZone },
+      latestBankTransferSlip: bankTransferSlips[0] ?? null,
+      ...(canSeeNames ? {
+        leadOwnerName: leadOwner.displayName,
+        creatorName: creator.displayName,
+        customerName: customer?.name,
+        customerEmail: customer?.email ?? null,
+        customerPhone: maskPhoneValue(customer?.phone, canSeePhone),
+      } : {}),
+    });
+
+    if (dto.page !== undefined) {
+      const [total, rows] = await Promise.all([
+        this.prisma.booking.count({ where: fullWhere }),
+        this.prisma.booking.findMany({
+          where: fullWhere,
+          orderBy: [{ slot: { startsAt: 'desc' } }, { id: 'desc' }],
+          skip: (dto.page - 1) * limit,
+          take: limit,
+          include,
+        }),
+      ]);
+      return {
+        bookings: rows.map(mapBooking),
+        nextCursor: null,
+        total,
+        page: dto.page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
+
     const rows = await this.prisma.booking.findMany({
       where: {
-        ...where,
-        ...(filters.length ? { AND: filters } : {}),
+        ...fullWhere,
         id: dto.cursor ? { lt: dto.cursor } : undefined,
-        slot: range || dto.branchId ? {
-          startsAt: range ? { lt: range.endsAt } : undefined,
-          endsAt: range ? { gt: range.startsAt } : undefined,
-          lane: dto.branchId ? { branchId: dto.branchId } : undefined,
-        } : undefined,
       },
       orderBy: { id: 'desc' },
       take: limit + 1,
-      include: {
-        slot: { ...slotDetails },
-        leadOwner: { select: { displayName: true } },
-        creator: { select: { displayName: true } },
-        customer: canSeeNames ? { select: { name: true, email: true, phone: true } } : false,
-        bankTransferSlips: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, reviewNote: true, amount: true, createdAt: true } },
-      },
+      include,
     });
     const bookings = rows.slice(0, limit);
     return {
-      bookings: bookings.map(({ leadOwner, creator, customer, bankTransferSlips, slot, ...booking }) => ({
-        ...this.summary(booking),
-        slot: { id: slot.id, laneId: slot.laneId, startsAt: slot.startsAt, endsAt: slot.endsAt, laneName: slot.lane.name, timeZone: slot.lane.branch.timeZone },
-        latestBankTransferSlip: bankTransferSlips[0] ?? null,
-        ...(canSeeNames ? {
-          leadOwnerName: leadOwner.displayName,
-          creatorName: creator.displayName,
-          customerName: customer?.name,
-          customerEmail: customer?.email ?? null,
-          customerPhone: maskPhoneValue(customer?.phone, canSeePhone),
-        } : {}),
-      })),
+      bookings: bookings.map(mapBooking),
       nextCursor: rows.length > limit ? bookings[bookings.length - 1].id : null,
     };
   }

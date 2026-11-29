@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Customer } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateCustomerDto, UpdateCustomerDto, UpdateOwnCustomerDto } from './customers.dto';
+import { CreateCustomerDto, CustomerListQueryDto, UpdateCustomerDto, UpdateOwnCustomerDto } from './customers.dto';
 
 function maskPhone(customer: Customer) {
   return { ...customer, phone: customer.phone ? `••••${customer.phone.slice(-4)}` : null };
@@ -11,10 +11,41 @@ function maskPhone(customer: Customer) {
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(tenantId: string, after?: string) {
+  async list(tenantId: string, query: CustomerListQueryDto = {}) {
+    const search = query.search?.trim();
+    const where = {
+      tenantId,
+      ...(search ? {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+          { phone: { contains: search, mode: 'insensitive' as const } },
+        ],
+      } : {}),
+    };
+    if (query.page !== undefined) {
+      const size = query.limit ?? 20;
+      const [total, customers] = await Promise.all([
+        this.prisma.customer.count({ where }),
+        this.prisma.customer.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          skip: (query.page - 1) * size,
+          take: size,
+        }),
+      ]);
+      return {
+        customers: customers.map(maskPhone),
+        nextCursor: null,
+        total,
+        page: query.page,
+        limit: size,
+        totalPages: Math.max(1, Math.ceil(total / size)),
+      };
+    }
     const size = 100;
     const customers = await this.prisma.customer.findMany({
-      where: { tenantId, id: after ? { gt: after } : undefined },
+      where: { ...where, id: query.after ? { gt: query.after } : undefined },
       orderBy: { id: 'asc' },
       take: size + 1,
     });
