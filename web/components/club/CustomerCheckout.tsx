@@ -28,6 +28,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   const [method, setMethod] = useState<'payhere' | 'bank'>('payhere');
   const [amount, setAmount] = useState(Number(initialBooking.balanceDue).toFixed(2));
   const [replacingSlip, setReplacingSlip] = useState(false);
+  const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
@@ -123,6 +124,21 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
       link.href = url; link.download = slip.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1_000);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not download attachment.'); }
   }
+  async function releaseHold() {
+    if (running.current) return;
+    running.current = true; setPending(true); setError(''); setNotice('');
+    try {
+      await api('/bookings/' + booking.id + '/cancel', token, json('POST', { reason: 'Released by customer before payment' }));
+      setConfirmingRelease(false);
+      onChanged();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not release this hold.');
+      setConfirmingRelease(false);
+    } finally {
+      running.current = false; setPending(false);
+    }
+  }
   return <dialog ref={dialog} className="cp-checkout" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
     <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
     <div className="cp-checkout-content">
@@ -143,7 +159,37 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
         </section>
       )}
       {Boolean(slips.data?.length) && <section className="cp-slip-history" style={{ borderTop: 0, paddingTop: 0 }}><h3>Transfer slip history</h3>{slips.data!.map((slip) => <article key={slip.id}><div className="cp-slip-history-title"><strong>{formatBookingMoney(slip.amount, slip.currency)}</strong><span className={'cp-slip-status ' + slip.status.toLowerCase()}>{slip.status === 'PENDING' ? t('slipPending') : slip.status === 'APPROVED' ? t('slipApproved') : t('slipRejected')}</span></div><p>{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(slip.createdAt))}{slip.reference && ' · ' + slip.reference}</p><button type="button" onClick={() => { void download(slip); }}><Download size={14}/>{slip.fileName}</button>{slip.reviewNote && <p className="cp-review-note">{t('staffNote')}: {slip.reviewNote}</p>}</article>)}</section>}
-      {!pendingSlip && booking.status === 'HELD' && booking.holdExpiresAt && <div className="cp-checkout-hold"><Clock3 size={17}/><span>Slot held until {new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}. Payment must be verified before the hold expires.</span></div>}
+      {!pendingSlip && booking.status === 'HELD' && booking.holdExpiresAt && (
+        <div className="cp-checkout-hold" role="alert">
+          <AlertCircle size={20}/>
+          <div className="cp-checkout-hold-body">
+            <strong>{t('checkoutHoldTitle')}</strong>
+            <p>
+              {t('checkoutHoldDescPrefix')}{' '}
+              <b>{new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}</b>{' '}
+              {t('checkoutHoldDescSuffix')}
+            </p>
+            {Number(booking.amountPaid) <= 0 && (
+              <div className="cp-checkout-hold-actions">
+                {!confirmingRelease ? (
+                  <button type="button" className="cp-secondary" disabled={pending} onClick={() => setConfirmingRelease(true)}>
+                    {t('releaseHoldButton')}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="cp-primary" disabled={pending} onClick={() => { void releaseHold(); }}>
+                      {t('releaseHoldConfirm')}
+                    </button>
+                    <button type="button" className="cp-secondary" disabled={pending} onClick={() => setConfirmingRelease(false)}>
+                      {t('keepHoldButton')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {(error || options.error || slips.error || bookingQuery.error) && <p className="cp-error" role="alert">{error || options.error?.message || slips.error?.message || bookingQuery.error?.message}</p>}
       {notice && <p className="cp-checkout-success" role="status"><CheckCircle2 size={18}/>{notice}</p>}
       {(fullyPaid || Number(booking.amountPaid) > 0) && (

@@ -193,6 +193,12 @@ const strings = {
     slipInReviewDesc: 'Your bank transfer slip is awaiting staff approval. Your invoice and slot confirmation will appear once approved.',
     replaceOrAddSlip: 'Replace slip / Add new slip',
     cancelReplace: 'Keep current slip',
+    checkoutHoldTitle: 'SLOT NOT RESERVED YET — PAYMENT REQUIRED',
+    checkoutHoldDescPrefix: 'Your slot is ONLY reserved once payment is completed. Please make payment or upload your bank slip before',
+    checkoutHoldDescSuffix: '— otherwise this temporary hold will expire and the slot will be released for other players.',
+    releaseHoldButton: 'Release slot',
+    releaseHoldConfirm: 'Confirm release',
+    keepHoldButton: 'Keep & pay',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -374,6 +380,12 @@ const strings = {
     slipInReviewDesc: 'ඔබගේ බැංකු තැන්පතු රිසිට්පත කාර්ය මණ්ඩල අනුමැතිය සඳහා යොමු කර ඇත. අනුමත වූ පසු ඉන්වොයිසිය සහ තහවුරු කිරීම ලැබෙනු ඇත.',
     replaceOrAddSlip: 'රිසිට්පත වෙනස් කරන්න / අලුත් එකක් යවන්න',
     cancelReplace: 'පවතින රිසිට්පත තබාගන්න',
+    checkoutHoldTitle: 'වේලාව තවම වෙන් කර නැත — ගෙවීම අවශ්‍යයි',
+    checkoutHoldDescPrefix: 'ඔබ ගෙවීම සිදු කළ පසුව පමණක් මෙම වේලාව ස්ථිරව වෙන් වනු ඇත. කරුණාකර',
+    checkoutHoldDescSuffix: 'ට පෙර ගෙවීම සිදු කරන්න හෝ බැංකු රිසිට්පත උඩුගත කරන්න — එසේ නොවුණහොත් තාවකාලික රඳවා ගැනීම ඉකුත් වී වේලාව වෙනත් ක්‍රීඩකයන් සඳහා නිදහස් වනු ඇත.',
+    releaseHoldButton: 'වේලාව නිදහස් කරන්න',
+    releaseHoldConfirm: 'නිදහස් කිරීම තහවුරු කරන්න',
+    keepHoldButton: 'තබාගෙන ගෙවන්න',
   },
 } as const;
 

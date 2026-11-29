@@ -182,8 +182,13 @@
 .cp-checkout-summary > div:last-child > strong { font-size:22px; letter-spacing:-.7px; }
 .cp-checkout-summary span { font-size:11px; color:#617254; }
 .cp-checkout-summary small { font-size:10px; color:#7d876e; }
-.cp-checkout-hold { display:flex; gap:9px; font-size:11px; line-height:1.6; color:#886226; background:#fff7e9; border:1px solid #eadabb; border-radius:4px; padding:11px 13px; }
-.cp-checkout-hold > svg { flex:none; margin-top:2px; }
+.cp-checkout-hold { display:flex; align-items:flex-start; gap:11px; font-size:12.5px; line-height:1.55; color:#713f12; background:#fffbeb; border:1.5px solid #eab308; border-radius:6px; padding:13px 15px; }
+.cp-checkout-hold > svg { flex:none; margin-top:2px; color:#b45309; }
+.cp-checkout-hold-body { flex:1; min-width:0; display:grid; gap:5px; }
+.cp-checkout-hold-body strong { font-size:13px; font-weight:850; letter-spacing:.2px; color:#713f12; }
+.cp-checkout-hold-body p { margin:0; color:#854d0e; }
+.cp-checkout-hold-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.cp-checkout-hold-actions button { padding:6px 11px; font-size:11.5px; }
 .cp-payment-tabs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .cp-payment-tabs > button { display:flex; align-items:center; gap:11px; border:1px solid #dfe5d7; padding:15px; background:#fff; border-radius:5px; text-align:left; color:#58674a; }
 .cp-payment-tabs > button[aria-pressed=true] { border-color:#95aa59; box-shadow:0 0 0 1px #a5b979; background:#f6f9ee; color:#405b20; }
