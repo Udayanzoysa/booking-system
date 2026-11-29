@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Principal } from '../lib/session';
 import { hasDashboardAccess } from '../lib/dashboard-access';
+import { LanguageToggle } from '../lib/i18n';
 
 const REMEMBERED_LOGIN_KEY = 'strikz-admin-login-email';
 
@@ -58,7 +59,10 @@ export default function LoginForm({ destination, serviceUnavailable, initialTena
   }
 
   return <main className="staff-login">
-    <Link href="/" className="staff-login-back"><ArrowLeft size={16} /> Back to Strikz Club</Link>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', maxWidth: '1080px', marginInline: 'auto' }}>
+      <Link href="/" className="staff-login-back"><ArrowLeft size={16} /> Back to Strikz Club</Link>
+      <LanguageToggle />
+    </div>
     <section className="staff-login-card" aria-labelledby="staff-login-title">
       <div className="staff-login-brand"><Image src="/techwing.png" width={190} height={190} alt="Techwing Solutions" priority /></div>
       <span className="staff-login-icon"><LockKeyhole size={19} /></span>

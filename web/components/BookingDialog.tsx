@@ -603,7 +603,7 @@ function BookingDialogContent({
             </>}
             <div><dt>Total</dt><dd>{formatBookingMoney(booking.totalAmount, currencyCode)}</dd></div>
             <div><dt>Paid</dt><dd>{formatBookingMoney(booking.amountPaid, currencyCode)}</dd></div>
-            {active && balanceDue > 0 && <div><dt>Balance due</dt><dd>{formatBookingMoney(balanceDue, currencyCode)}</dd></div>}
+            {active && balanceDue > 0 && booking.paymentStatus !== "FULLY_PAID" && <div><dt>Balance due</dt><dd>{formatBookingMoney(balanceDue, currencyCode)}</dd></div>}
             {refundableAmount > 0 && <div><dt>Refundable</dt><dd>{formatBookingMoney(refundableAmount, currencyCode)}</dd></div>}
             {booking.cancellationFee != null && <div><dt>Cancellation fee</dt><dd>{formatBookingMoney(booking.cancellationFee, currencyCode)}</dd></div>}
           </dl>

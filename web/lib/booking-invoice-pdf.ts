@@ -127,8 +127,13 @@ export function buildBookingInvoicePdfBlob(input: CustomerInvoicePdfInput): Blob
   }
 
   rect(48, 370, 499, 28, isPaidFull ? '0.88 0.97 0.89' : '1.00 0.95 0.82');
-  textLine('F2', 12, 58, 380, isPaidFull ? 'REMAINING BALANCE DUE (SETTLED):' : 'REMAINING BALANCE DUE:');
-  textLine('F2', 13, 390, 380, moneyText(due, booking.currency), isPaidFull ? '0.10 0.42 0.20' : '0.68 0.14 0.14');
+  if (isPaidFull) {
+    textLine('F2', 12, 58, 380, 'PAYMENT STATUS:', '0.10 0.42 0.20');
+    textLine('F2', 13, 390, 380, 'PAID IN FULL (SETTLED)', '0.10 0.42 0.20');
+  } else {
+    textLine('F2', 12, 58, 380, 'REMAINING BALANCE DUE:');
+    textLine('F2', 13, 390, 380, moneyText(due, booking.currency), '0.68 0.14 0.14');
+  }
 
   // Footer
   textLine('F1', 9.5, 44, 326, 'Important: Present this invoice at Pitipana Indoor Ground or forward the downloaded PDF to our WhatsApp hotline.');
@@ -195,7 +200,7 @@ export function sendBookingPdfToWhatsApp(input: CustomerInvoicePdfInput): void {
     `Total: ${moneyText(total, booking.currency)}`,
     `Paid: ${moneyText(paid, booking.currency)}`,
     ...(slipStatus === 'PENDING' && slipAmount ? [`Submitted Slip: ${moneyText(slipAmount, booking.currency)} (Pending verification)`] : []),
-    `Balance Due: ${moneyText(due, booking.currency)}${due <= 0 ? ' (PAID IN FULL)' : ''}`,
+    ...(due <= 0 ? ['Status: PAID IN FULL (Confirmed)'] : [`Balance Due: ${moneyText(due, booking.currency)}`]),
     `Attached PDF: ${filename}`,
   ];
   const waUrl = `https://wa.me/${digitsOnly(contactPhone)}?text=${encodeURIComponent(lines.join('\n'))}`;

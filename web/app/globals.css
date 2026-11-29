@@ -148,12 +148,12 @@ button:disabled{cursor:not-allowed;opacity:.57}
 @media(max-width:940px){.bank-review-header{padding:17px}.bank-review-list>li{align-items:flex-start;padding:16px;gap:14px;flex-direction:column}.bank-review-actions{width:100%;display:flex;align-items:center;justify-content:space-between}.bank-review-actions>div{justify-content:flex-start}}
 @media(max-width:540px){.bank-review-header{align-items:flex-start;flex-direction:column;gap:12px}.bank-review-tools{width:100%;justify-content:flex-end}.bank-review-tools label{margin-right:auto}.bank-review-actions{align-items:flex-start;flex-direction:column;gap:8px}.bank-review-dialog form{padding:18px}}
 
-.lang-switch{display:inline-flex;align-items:center;border:1px solid #d7e2ec;border-radius:999px;background:#f4f8fb;padding:2px;gap:2px;flex:none}
-.lang-switch button,header nav .lang-switch button{border:0;background:transparent;color:#4a607a;font-size:10.5px;font-weight:750;padding:3px 7px;min-height:0;border-radius:999px;line-height:1.15;cursor:pointer}
-.lang-switch button[aria-pressed=true],header nav .lang-switch button[aria-pressed=true]{background:#0f172a;color:#fff}
-.lang-switch.is-dark,header nav .lang-switch.is-dark{border-color:#44513f;background:#1a2018}
-.lang-switch.is-dark button,header nav .lang-switch.is-dark button{color:#cbd5c3;background:transparent}
-.lang-switch.is-dark button[aria-pressed=true],header nav .lang-switch.is-dark button[aria-pressed=true]{background:#c1fa43;color:#10130f}
+.lang-switch,.club-site .lang-switch,.cp-header nav .lang-switch{display:inline-flex;align-items:center;height:28px;border:1px solid #d7e2ec;border-radius:999px;background:#f4f8fb;padding:2px;gap:2px;flex:none;box-sizing:border-box}
+.lang-switch>button,header nav .lang-switch>button,.club-site .lang-switch>button,.cp-header nav .lang-switch>button{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:34px;min-height:0;border:0;background:transparent;color:#4a607a;font-family:"DM Sans Variable","Inter Variable","Nirmala UI",sans-serif;font-size:11px;font-weight:750;padding:0 9px;border-radius:999px;line-height:1;letter-spacing:0;cursor:pointer;white-space:nowrap}
+.lang-switch>button[aria-pressed=true],header nav .lang-switch>button[aria-pressed=true],.club-site .lang-switch>button[aria-pressed=true],.cp-header nav .lang-switch>button[aria-pressed=true]{background:#0f172a;color:#fff}
+.lang-switch.is-dark,header nav .lang-switch.is-dark,.club-site .lang-switch.is-dark,.cp-header nav .lang-switch.is-dark{border-color:#44513f;background:#1a2018}
+.lang-switch.is-dark>button,header nav .lang-switch.is-dark>button,.club-site .lang-switch.is-dark>button,.cp-header nav .lang-switch.is-dark>button{color:#cbd5c3;background:transparent}
+.lang-switch.is-dark>button[aria-pressed=true],header nav .lang-switch.is-dark>button[aria-pressed=true],.club-site .lang-switch.is-dark>button[aria-pressed=true],.cp-header nav .lang-switch.is-dark>button[aria-pressed=true]{background:#c1fa43;color:#10130f}
 .pw-input-wrap{position:relative;display:flex;align-items:center}
 .pw-input-wrap input{width:100%;padding-right:38px}
 .pw-eye-btn{position:absolute;right:6px;display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;color:#5f738a;border-radius:6px;padding:0}

@@ -106,7 +106,7 @@ export default function Invoices({ token, permissions, bookings, branches, onCon
             setInvoiceId(row.id);
             issue.reset();
           }}>{documentNumber('INV', row.number)}</button></td><td>{row.customerName}</td><td>{dateTime(row.issuedAt, row.branchTimeZone)}</td>
-            <td>{row.settlementStatus === 'SETTLED' ? 'Settled' : row.settlementStatus === 'PARTIAL' ? 'Partially paid' : 'Unpaid'}</td><td>{formatBookingMoney(row.amountDue,row.currency)}</td></tr>)}</tbody>
+            <td>{row.settlementStatus === 'SETTLED' ? 'Settled' : row.settlementStatus === 'PARTIAL' ? 'Partially paid' : 'Unpaid'}</td><td>{row.settlementStatus === 'SETTLED' || Number(row.amountDue) <= 0 ? 'Paid in full' : formatBookingMoney(row.amountDue, row.currency)}</td></tr>)}</tbody>
         </table></div>
         {list.isPending ? <p>Loading invoices…</p> : !list.data?.invoices.length && <p>No invoices for these filters.</p>}
         {(cursor || list.data?.nextCursor) && <div className="invoice-buttons">
@@ -216,7 +216,11 @@ export function InvoiceDialog({ invoiceId, token, permissions, onClose, onChange
               <div><dt>Invoice total</dt><dd>{money(invoice.totalAmount)}</dd></div>
               {Number(invoice.credited) > 0 && <div><dt>Credit notes</dt><dd>−{money(invoice.credited)}</dd></div>}
               <div><dt>Net paid</dt><dd>{money(invoice.amountPaid)}</dd></div>
-              <div className="invoice-total-highlight"><dt>Balance due</dt><dd>{money(invoice.amountDue)}</dd></div>
+              {invoice.settlementStatus !== 'SETTLED' && Number(invoice.amountDue) > 0 ? (
+                <div className="invoice-total-highlight"><dt>Balance due</dt><dd>{money(invoice.amountDue)}</dd></div>
+              ) : (
+                <div className="invoice-total-highlight"><dt>Status</dt><dd>Paid in full</dd></div>
+              )}
               {Number(invoice.overpaid) > 0 && <div><dt>Overpaid</dt><dd>{money(invoice.overpaid)}</dd></div>}
             </dl>
             {invoice.creditNotes.length > 0 && <section className="invoice-credits"><h3>Credit notes</h3><ul>{invoice.creditNotes.map((note) =>

@@ -313,7 +313,7 @@
 .cp-player-booking h3 { font-size:19px; font-weight:800; margin:0 0 5px; letter-spacing:-.4px; }
 .cp-player-booking header p { font-size:12px; color:#64715a; }
 .cp-player-booking .cp-eyebrow { display:block; font-size:9px; margin-bottom:5px; }
-.cp-booking-balances { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:15px 17px; background:#f6f8f0; border:1px solid #e3e9d8; border-radius:4px; gap:15px; }
+.cp-booking-balances { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); padding:15px 17px; background:#f6f8f0; border:1px solid #e3e9d8; border-radius:4px; gap:15px; }
 .cp-booking-balances dt { font-size:10px; color:#6a785c; margin-bottom:5px; }
 .cp-booking-balances dd { font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
 .cp-booking-hold { font-size:11px; color:#8b692c; display:flex; align-items:center; gap:7px; }
