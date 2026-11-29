@@ -34,6 +34,8 @@ export type Booking = {
   tariffChange?: string;
   label?: string;
   customerName?: string;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
   leadOwnerName?: string;
   creatorName?: string;
   unstaffed?: boolean;
@@ -603,6 +605,9 @@ function BookingDialogContent({
               <div><dt>Time</dt><dd>{formatBookingTime(booking.slot.startsAt, bookingTimeZone)}–{formatBookingTime(booking.slot.endsAt, bookingTimeZone)}</dd></div>
             </>}
             {staff && <>
+              {booking.customerName && <div><dt>Customer</dt><dd>{booking.customerName}</dd></div>}
+              {booking.customerPhone && <div><dt>Customer mobile</dt><dd>{booking.customerPhone}</dd></div>}
+              {booking.customerEmail && <div><dt>Customer email</dt><dd>{booking.customerEmail}</dd></div>}
               <div><dt>Lead source</dt><dd>{leadSources[booking.leadSource]}</dd></div>
               <div><dt>Lead owner</dt><dd>{booking.leadOwnerName ?? owners.find(({ id }) => id === booking.leadOwnerId)?.name ?? "Assigned staff"}</dd></div>
               <div><dt>Created by</dt><dd>{booking.creatorName ?? owners.find(({ id }) => id === booking.creatorId)?.name ?? "#" + booking.creatorId.slice(0, 8).toUpperCase()}</dd></div>

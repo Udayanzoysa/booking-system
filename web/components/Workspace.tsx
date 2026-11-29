@@ -14,7 +14,7 @@ import { api, ApiError, apiOrigin, json } from '../lib/api';
 import { branchMidnight, civilDay, shiftDay, weekStart } from '../lib/dates';
 import Calendar, { type CalendarLane, type CalendarSlot } from './Calendar';
 import { BookingDialog, type Booking, type BookingActions, type BookingDialogMode, type BookingOption } from './BookingDialog';
-import { BookingList } from './BookingList';
+import { BookingList, emptyBookingFilters, type BookingFilters } from './BookingList';
 import Operations from './Operations';
 import Invoices, { InvoiceDialog } from './Invoices';
 import BankTransferReviews from './BankTransferReviews';
@@ -58,6 +58,7 @@ export default function Workspace({
   const [day, setDay] = useState('');
   const [branchId, setBranchId] = useState('');
   const [drawer, setDrawer] = useState(false);
+  const [bookingFilters, setBookingFilters] = useState<BookingFilters>(emptyBookingFilters);
   const [selection, setSelection] = useState<BookingDialogMode | null>(null);
   const [bookingInvoice, setBookingInvoice] = useState<string | null>(null);
   const linkedBookingRequest = useRef<AbortController | null>(null);
@@ -92,10 +93,19 @@ export default function Workspace({
     refetchInterval: connected ? false : 30_000,
   });
   const bookingQuery = useInfiniteQuery({
-    queryKey: ['session', token, 'bookings'],
+    queryKey: ['session', token, 'bookings', bookingFilters],
     enabled: signedIn,
     initialPageParam: '',
-    queryFn: ({ pageParam }) => api<BookingPage>('/bookings?limit=100' + (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''), token),
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: '100' });
+      if (pageParam) params.set('cursor', pageParam);
+      if (bookingFilters.bookingId) params.set('bookingId', bookingFilters.bookingId);
+      if (bookingFilters.customerQuery) params.set('customerQuery', bookingFilters.customerQuery);
+      if (bookingFilters.status !== 'all') params.set('status', bookingFilters.status);
+      if (bookingFilters.paymentStatus !== 'all') params.set('paymentStatus', bookingFilters.paymentStatus);
+      if (bookingFilters.leadOwnerId) params.set('leadOwnerId', bookingFilters.leadOwnerId);
+      return api<BookingPage>('/bookings?' + params.toString(), token);
+    },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const weekBookings = useQuery({
@@ -389,6 +399,7 @@ export default function Workspace({
         </>}
         {section === 'bookings' && <BookingList bookings={bookings.filter((item) => !item.id.startsWith('released-'))}
           lanes={lanes} timezone={timezone} staff={staff} customers={customers} leadOwners={leadOwners}
+          filters={bookingFilters} onSearch={setBookingFilters}
           onSelect={(booking) => setSelection({ kind: 'detail', booking })}
           onCreate={canCreate && branch ? newBooking : undefined}
           nextPage={bookingQuery.hasNextPage ? () => { void bookingQuery.fetchNextPage(); } : undefined} loading={bookingQuery.isLoading || bookingQuery.isFetchingNextPage}/>}

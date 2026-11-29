@@ -1,4 +1,4 @@
-import { LeadSource } from '@prisma/client';
+import { BookingPaymentStatus, LeadSource } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -81,6 +82,33 @@ export class BookingListDto {
   @IsOptional()
   @IsUUID()
   branchId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  bookingId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  customerQuery?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(['confirmed', 'held', 'past'])
+  status?: 'confirmed' | 'held' | 'past';
+
+  @IsOptional()
+  @IsEnum(BookingPaymentStatus)
+  paymentStatus?: BookingPaymentStatus;
+
+  @IsOptional()
+  @IsUUID()
+  leadOwnerId?: string;
 
   @IsOptional()
   @IsDateString({ strict: true, strictSeparator: true })

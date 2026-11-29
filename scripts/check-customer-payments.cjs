@@ -209,6 +209,16 @@ async function main() {
     const customerBookings = await get('/bookings?limit=30', customer);
     assert.equal(customerBookings.bookings.find(booking=>booking.id===one.id).latestBankTransferSlip.status, 'APPROVED');
     assert.equal((await get('/bookings?limit=30', other)).bookings.length,0);
+    await request('/customers/me', customer, { phone: '+94771234567' }, 'PATCH', 200);
+    const idSearch = await get('/bookings?bookingId=' + encodeURIComponent('#' + one.id.slice(0, 8)) + '&status=confirmed&paymentStatus=FULLY_PAID', admin);
+    assert.equal(idSearch.bookings.length, 1);
+    assert.equal(idSearch.bookings[0].id, one.id);
+    assert.equal(idSearch.bookings[0].customerEmail, 'player@example.test');
+    assert.equal(idSearch.bookings[0].customerPhone, '+94771234567');
+    const phoneSearch = await get('/bookings?customerQuery=' + encodeURIComponent('0771234567') + '&status=confirmed&paymentStatus=DEPOSIT_PAID&leadOwnerId=' + staffPrincipal.userId, admin);
+    assert.equal(phoneSearch.bookings.some(b => b.id === depositBooking.id), true);
+    assert.equal(phoneSearch.bookings.some(b => b.id === one.id), false);
+    assert.equal((await get('/bookings?customerQuery=player@example.test', other)).bookings.length, 0);
     assert.equal(playerProfile.hasPassword, true);
     const myHistory = await get('/payments/my-history', customer);
     assert.equal(myHistory.transactions.length, 3);

@@ -41,6 +41,43 @@ const slotDetails = {
 } satisfies Prisma.SlotScheduleDefaultArgs;
 type SlotDetails = Prisma.SlotScheduleGetPayload<typeof slotDetails>;
 
+function uuidRangeForQuery(raw: string): Prisma.UuidFilter | undefined {
+  const cleaned = raw.trim().replace(/^#/, '').replace(/-/g, '').toLowerCase();
+  if (!cleaned || !/^[0-9a-f]+$/.test(cleaned) || cleaned.length > 32) return undefined;
+  const toUuid = (hex: string) => `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  if (cleaned.length === 32) return { equals: toUuid(cleaned) };
+  return { gte: toUuid(cleaned.padEnd(32, '0')), lte: toUuid(cleaned.padEnd(32, 'f')) };
+}
+
+function phoneVariants(raw: string): string[] {
+  const trimmed = raw.trim();
+  const compact = trimmed.replace(/[\s()-]/g, '');
+  const variants = new Set<string>([trimmed]);
+  if (compact) variants.add(compact);
+  if (/^0\d{6,14}$/.test(compact)) variants.add('+94' + compact.slice(1));
+  if (/^\+94\d{6,12}$/.test(compact)) variants.add('0' + compact.slice(3));
+  return [...variants];
+}
+
+function customerSearchWhere(raw: string, canSeePhone: boolean): Prisma.CustomerWhereInput {
+  const term = raw.trim();
+  const or: Prisma.CustomerWhereInput[] = [
+    { name: { contains: term, mode: 'insensitive' } },
+    { email: { contains: term, mode: 'insensitive' } },
+  ];
+  if (canSeePhone) {
+    for (const phone of phoneVariants(term)) {
+      or.push({ phone: { contains: phone, mode: 'insensitive' } });
+    }
+  }
+  return { OR: or };
+}
+
+function maskPhoneValue(phone: string | null | undefined, unmasked: boolean): string | null {
+  if (!phone) return null;
+  return unmasked ? phone : `••••${phone.slice(-4)}`;
+}
+
 @Injectable()
 export class BookingsService {
   constructor(
@@ -57,15 +94,44 @@ export class BookingsService {
     const where = this.visibleBookings(principal);
     const canSeeNames = principal.permissions.has(PermissionCode.VIEW_BOOKINGS)
       || principal.permissions.has(PermissionCode.MANAGE_BOOKINGS);
+    const canSeePhone = principal.permissions.has(PermissionCode.VIEW_CUSTOMER_PHONE);
     if (Boolean(dto.startsAt) !== Boolean(dto.endsAt)) {
       throw new BadRequestException('startsAt and endsAt must be supplied together');
     }
     const range = dto.startsAt && dto.endsAt
       ? readTimeRange({ startsAt: dto.startsAt, endsAt: dto.endsAt }, 31)
       : undefined;
+
+    const filters: Prisma.BookingWhereInput[] = [];
+    const bookingQuery = dto.bookingId?.trim();
+    if (bookingQuery) {
+      const idRange = uuidRangeForQuery(bookingQuery);
+      if (!idRange) return { bookings: [], nextCursor: null };
+      filters.push({ id: idRange });
+    }
+    const customerQuery = dto.customerQuery?.trim();
+    if (customerQuery && canSeeNames) {
+      filters.push({ customer: customerSearchWhere(customerQuery, canSeePhone) });
+    }
+    const generalSearch = dto.search?.trim();
+    if (generalSearch) {
+      const idRange = uuidRangeForQuery(generalSearch);
+      const searchOr: Prisma.BookingWhereInput[] = [];
+      if (idRange) searchOr.push({ id: idRange });
+      if (canSeeNames) searchOr.push({ customer: customerSearchWhere(generalSearch, canSeePhone) });
+      searchOr.push({ slot: { lane: { name: { contains: generalSearch, mode: 'insensitive' } } } });
+      filters.push({ OR: searchOr });
+    }
+    if (dto.status === 'confirmed') filters.push({ status: BookingStatus.CONFIRMED });
+    else if (dto.status === 'held') filters.push({ status: BookingStatus.HELD });
+    else if (dto.status === 'past') filters.push({ status: { in: [BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.EXPIRED] } });
+    if (dto.paymentStatus) filters.push({ paymentStatus: dto.paymentStatus });
+    if (dto.leadOwnerId && canSeeNames) filters.push({ leadOwnerId: dto.leadOwnerId.toLowerCase() });
+
     const rows = await this.prisma.booking.findMany({
       where: {
         ...where,
+        ...(filters.length ? { AND: filters } : {}),
         id: dto.cursor ? { lt: dto.cursor } : undefined,
         slot: range || dto.branchId ? {
           startsAt: range ? { lt: range.endsAt } : undefined,
@@ -79,7 +145,7 @@ export class BookingsService {
         slot: { ...slotDetails },
         leadOwner: { select: { displayName: true } },
         creator: { select: { displayName: true } },
-        customer: canSeeNames ? { select: { name: true } } : false,
+        customer: canSeeNames ? { select: { name: true, email: true, phone: true } } : false,
         bankTransferSlips: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, reviewNote: true, amount: true, createdAt: true } },
       },
     });
@@ -93,6 +159,8 @@ export class BookingsService {
           leadOwnerName: leadOwner.displayName,
           creatorName: creator.displayName,
           customerName: customer?.name,
+          customerEmail: customer?.email ?? null,
+          customerPhone: maskPhoneValue(customer?.phone, canSeePhone),
         } : {}),
       })),
       nextCursor: rows.length > limit ? bookings[bookings.length - 1].id : null,
@@ -102,11 +170,12 @@ export class BookingsService {
   async get(principal: AuthPrincipal, bookingId: string) {
     const canSeeNames = principal.permissions.has(PermissionCode.VIEW_BOOKINGS)
       || principal.permissions.has(PermissionCode.MANAGE_BOOKINGS);
+    const canSeePhone = principal.permissions.has(PermissionCode.VIEW_CUSTOMER_PHONE);
     const booking = await this.prisma.booking.findFirst({
       where: { ...this.visibleBookings(principal), id: bookingId },
       include: {
         slot: { ...slotDetails },
-        customer: canSeeNames ? { select: { name: true } } : false,
+        customer: canSeeNames ? { select: { name: true, email: true, phone: true } } : false,
         leadOwner: canSeeNames ? { select: { displayName: true } } : false,
         creator: canSeeNames ? { select: { displayName: true } } : false,
         bankTransferSlips: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, status: true, reviewNote: true, amount: true, createdAt: true } },
@@ -116,7 +185,11 @@ export class BookingsService {
     const { customer, leadOwner, creator, slot, bankTransferSlips, ...record } = booking;
     return {
       ...await this.withStaffing(this.prisma, record, slot),
-      customerName: customer?.name,
+      ...(canSeeNames ? {
+        customerName: customer?.name,
+        customerEmail: customer?.email ?? null,
+        customerPhone: maskPhoneValue(customer?.phone, canSeePhone),
+      } : {}),
       leadOwnerName: leadOwner?.displayName,
       creatorName: creator?.displayName,
       latestBankTransferSlip: bankTransferSlips[0] ?? null,
