@@ -203,7 +203,7 @@
 .cal-legend-peak { color: #865800; }
 .is-paid { --status-accent: #dc2626; --status-text: #991b1b; --status-fill: #fee2e2; }
 .is-reserved { --status-accent: #2a84bb; --status-text: #145477; --status-fill: #e7f4fc; }
-.is-held { --status-accent: #db9b26; --status-text: #744c12; --status-fill: #fff4dc; }
+.is-held { --status-accent: #eab308; --status-text: #854d0e; --status-fill: #fef9c3; }
 .is-maintenance { --status-accent: #8092a7; --status-text: #4d5f75; --status-fill: #eef2f6; }
 .is-available { --status-accent: #9abdd0; --status-text: #506c80; --status-fill: #fafdff; }
 .is-unpriced { --status-accent: #b2a0b8; --status-text: #675172; --status-fill: #f5f0f6; }

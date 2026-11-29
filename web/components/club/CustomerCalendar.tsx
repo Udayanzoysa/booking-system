@@ -105,10 +105,11 @@ export function CustomerCalendar({ date, today, timeZone, currency, now, lanes, 
             const laneIndex = Math.max(0, lanes.findIndex((lane) => lane.id === slot.laneId));
             const duration = Math.min(endHour * 60 - minutes(slot.startsAt, timeZone), (Date.parse(slot.endsAt) - Date.parse(slot.startsAt)) / 60_000);
             const available = slot.status === 'AVAILABLE' && Date.parse(slot.startsAt) > now;
+            const past = Date.parse(slot.startsAt) <= now;
             const inquiry = ['HELD', 'RESERVED'].includes(slot.status) && Date.parse(slot.startsAt) > now;
             const lane = lanes[laneIndex];
             const selected = selectedSlotIds ? selectedSlotIds.includes(slot.id) : slot.id === selectedSlotId;
-            return <button type="button" key={slot.id} disabled={!available && !inquiry} aria-pressed={available || inquiry ? selected : undefined} className={'cp-calendar-slot ' + slot.status.toLowerCase() + (selected ? ' is-selected' : '')}
+            return <button type="button" key={slot.id} disabled={!available && !inquiry} aria-pressed={available || inquiry ? selected : undefined} className={'cp-calendar-slot ' + slot.status.toLowerCase() + (past ? ' is-past' : '') + (selected ? ' is-selected' : '')}
               style={{ top: `calc(${(minutes(slot.startsAt, timeZone) - startHour * 60) / totalMinutes * 100}% + 2px)`, height: `calc(${duration / totalMinutes * 100}% - 4px)`, ...(view === 'week' ? { width: `calc(${100 / lanes.length}% - 6px)`, left: `calc(${laneIndex * 100 / lanes.length}% + 3px)` } : {}) }}
               aria-label={`${dateLabel(civilDay(new Date(slot.startsAt), timeZone), { weekday: 'long', day: 'numeric', month: 'long' })}, ${lane?.name}, ${clock(slot.startsAt, timeZone)} to ${clock(slot.endsAt, timeZone)}, ${available ? formatBookingMoney(slot.price ?? 0, currency) + ', available' : labels[slot.status]}`}
               onPointerDown={(event) => {
