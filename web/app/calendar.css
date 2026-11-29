@@ -207,7 +207,7 @@
 .is-maintenance { --status-accent: #8092a7; --status-text: #4d5f75; --status-fill: #eef2f6; }
 .is-available { --status-accent: #9abdd0; --status-text: #506c80; --status-fill: #fafdff; }
 .is-unpriced { --status-accent: #b2a0b8; --status-text: #675172; --status-fill: #f5f0f6; }
-.cal-overflow { overflow: auto; scrollbar-color: #bdcddd transparent; scrollbar-width: thin; }
+.cal-overflow { overflow: auto; scrollbar-color: #eab308 transparent; scrollbar-width: thin; }
 .cal-day-overflow { max-height: 556px; }
 .cal-grid { min-width: calc(58px + (var(--cal-column-count) * 135px)); }
 .cal-lane-heads, .cal-timeline { display: grid; grid-template-columns: 58px repeat(var(--cal-column-count), minmax(0, 1fr)); }

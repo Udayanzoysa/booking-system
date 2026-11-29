@@ -153,32 +153,46 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
             </button>
           </div>
         )}
-        <div className="cp-payment-tabs" role="group" aria-label="Payment method"><button type="button" aria-pressed={method === 'payhere'} onClick={() => { setMethod('payhere'); setError(''); }}><CreditCard size={20}/><span><strong>{t('payhereLabel')}</strong><small>{t('payhereSub')}</small></span></button><button type="button" aria-pressed={method === 'bank'} onClick={() => { setMethod('bank'); setError(''); void options.refetch(); }}><Building2 size={20}/><span><strong>{t('bankTransferLabel')}</strong><small>{t('bankTransferSub')}</small></span></button></div>
-        {options.isPending ? <p role="status" className="cp-muted">Loading payment methods…</p> : method === 'payhere' ? <section className="cp-payhere-panel">
-          <span className="cp-sandbox-badge">SANDBOX · TEST PAYMENTS</span><h3>Pay securely with PayHere</h3>
-          <p>{t('customAmount')}: <strong>{formatBookingMoney(Number(amount || balance), booking.currency)}</strong> (remaining balance {formatBookingMoney(booking.balanceDue, booking.currency)}).</p>
-          {options.data?.payhere.enabled && <form className="cp-slip-form cp-billing-form" onSubmit={(event) => { void payHere(event); }}>
-            <label>Billing address<input required name="billingAddress" autoComplete="street-address" maxLength={160}/></label>
-            <div className="cp-slip-fields"><label>City<input required name="billingCity" autoComplete="address-level2" maxLength={80}/></label><label>Phone number<input required name="billingPhone" autoComplete="tel" type="tel" maxLength={24} placeholder="e.g. 0771234567"/></label></div>
-            <p className="cp-muted">Your booking updates after PayHere sends a verified payment notification.</p>
-            <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Opening checkout…' : t('continuePayHere')}<ArrowRight size={16}/></button>
-          </form>}
-          {!options.data?.payhere.enabled && <p className="cp-payment-unavailable">PayHere sandbox is being set up. Please use bank transfer when available or contact the club.</p>}
-          {pendingSlip && <p className="cp-payment-unavailable">A bank transfer is awaiting review. Please wait for the club to review it before making another payment.</p>}
-        </section> : !bank?.enabled ? <section className="cp-payhere-panel"><Building2 size={27}/><h3>Bank transfer details are being prepared</h3><p>The club will add its bank account here. Please contact the club before transferring money.</p><a className="cp-text-link" href={contactHref}>Call {contactPhone}<ArrowRight size={15}/></a></section> : <section className="cp-bank-panel">
-          <div className="cp-bank-details"><h3>Transfer to the club’s account</h3><dl><div><dt>Bank</dt><dd>{bank.bankName}</dd></div><div><dt>Account name</dt><dd>{bank.accountName}</dd></div><div><dt>Account number</dt><dd>{bank.accountNumber}</dd></div>{bank.branch && <div><dt>Branch</dt><dd>{bank.branch}</dd></div>}</dl>{bank.instructions && <p>{bank.instructions}</p>}<p>Use booking #{booking.id.slice(0, 8).toUpperCase()} as your transfer reference.</p></div>
-          <form onSubmit={upload} className="cp-slip-form">
-            <h3>Attach your transfer slip</h3>
-            <div className="cp-slip-fields">
-              <label><span className="cp-field-label">Amount transferred ({booking.currency})</span><input required name="amount" type="number" inputMode="decimal" min={minimumPayment} step="0.01" max={balance} readOnly={minimumPayment === balance} value={amount} onChange={(event) => setAmount(event.target.value)}/></label>
-              <label><span className="cp-field-label">Transfer reference <small>(optional)</small></span><input name="reference" maxLength={120} placeholder="Bank transaction reference"/></label>
-            </div>
-            <label className="cp-file-field"><FileUp size={22}/><span>Transfer slip</span><input required name="attachment" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"/><small>JPG, PNG, or PDF · up to 5 MB</small></label>
-            <p className="cp-muted">This booking requires {minimumPayment === balance ? 'the full remaining balance' : 'at least ' + formatBookingMoney(minimumPayment, booking.currency)}. Uploading a slip does not mark it as paid; staff will verify the funds received.</p>
-            <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Uploading…' : 'Submit slip for review'}<FileUp size={16}/></button>
-            {pendingSlip && <p className="cp-payment-unavailable">Your transfer slip is already awaiting review.</p>}
-          </form>
-        </section>}
+        {options.isPending ? <p role="status" className="cp-muted">Loading payment methods…</p> : (() => {
+          const payhereOn = Boolean(options.data?.payhere.enabled);
+          const bankOn = Boolean(bank?.enabled);
+          const effectiveMethod = (method === 'payhere' && !payhereOn && bankOn) ? 'bank' : (method === 'bank' && !bankOn && payhereOn) ? 'payhere' : method;
+          if (!payhereOn && !bankOn) {
+            return <section className="cp-payhere-panel"><Building2 size={27}/><h3>Payment details are being prepared</h3><p>Please contact the club to complete payment for this booking.</p><a className="cp-text-link" href={contactHref}>Call {contactPhone}<ArrowRight size={15}/></a></section>;
+          }
+          return <>
+            {payhereOn && bankOn && (
+              <div className="cp-payment-tabs" role="group" aria-label="Payment method">
+                <button type="button" aria-pressed={effectiveMethod === 'payhere'} onClick={() => { setMethod('payhere'); setError(''); }}><CreditCard size={20}/><span><strong>{t('payhereLabel')}</strong><small>{t('payhereSub')}</small></span></button>
+                <button type="button" aria-pressed={effectiveMethod === 'bank'} onClick={() => { setMethod('bank'); setError(''); void options.refetch(); }}><Building2 size={20}/><span><strong>{t('bankTransferLabel')}</strong><small>{t('bankTransferSub')}</small></span></button>
+              </div>
+            )}
+            {effectiveMethod === 'payhere' && payhereOn ? <section className="cp-payhere-panel">
+              <span className="cp-sandbox-badge">SANDBOX · TEST PAYMENTS</span><h3>Pay securely with PayHere</h3>
+              <p>{t('customAmount')}: <strong>{formatBookingMoney(Number(amount || balance), booking.currency)}</strong> (remaining balance {formatBookingMoney(booking.balanceDue, booking.currency)}).</p>
+              <form className="cp-slip-form cp-billing-form" onSubmit={(event) => { void payHere(event); }}>
+                <label>Billing address<input required name="billingAddress" autoComplete="street-address" maxLength={160}/></label>
+                <div className="cp-slip-fields"><label>City<input required name="billingCity" autoComplete="address-level2" maxLength={80}/></label><label>Phone number<input required name="billingPhone" autoComplete="tel" type="tel" maxLength={24} placeholder="e.g. 0771234567"/></label></div>
+                <p className="cp-muted">Your booking updates after PayHere sends a verified payment notification.</p>
+                <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Opening checkout…' : t('continuePayHere')}<ArrowRight size={16}/></button>
+              </form>
+              {pendingSlip && <p className="cp-payment-unavailable">A bank transfer is awaiting review. Please wait for the club to review it before making another payment.</p>}
+            </section> : <section className="cp-bank-panel">
+              <div className="cp-bank-details"><h3>Transfer to the club’s account</h3><dl><div><dt>Bank</dt><dd>{bank!.bankName}</dd></div><div><dt>Account name</dt><dd>{bank!.accountName}</dd></div><div><dt>Account number</dt><dd>{bank!.accountNumber}</dd></div>{bank!.branch && <div><dt>Branch</dt><dd>{bank!.branch}</dd></div>}</dl>{bank!.instructions && <p>{bank!.instructions}</p>}<p>Use booking #{booking.id.slice(0, 8).toUpperCase()} as your transfer reference.</p></div>
+              <form onSubmit={upload} className="cp-slip-form">
+                <h3>Attach your transfer slip</h3>
+                <div className="cp-slip-fields">
+                  <label><span className="cp-field-label">Amount transferred ({booking.currency})</span><input required name="amount" type="number" inputMode="decimal" min={minimumPayment} step="0.01" max={balance} readOnly={minimumPayment === balance} value={amount} onChange={(event) => setAmount(event.target.value)}/></label>
+                  <label><span className="cp-field-label">Transfer reference <small>(optional)</small></span><input name="reference" maxLength={120} placeholder="Bank transaction reference"/></label>
+                </div>
+                <label className="cp-file-field"><FileUp size={22}/><span>Transfer slip</span><input required name="attachment" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"/><small>JPG, PNG, or PDF · up to 5 MB</small></label>
+                <p className="cp-muted">This booking requires {minimumPayment === balance ? 'the full remaining balance' : 'at least ' + formatBookingMoney(minimumPayment, booking.currency)}. Uploading a slip does not mark it as paid; staff will verify the funds received.</p>
+                <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Uploading…' : 'Submit slip for review'}<FileUp size={16}/></button>
+                {pendingSlip && <p className="cp-payment-unavailable">Your transfer slip is already awaiting review.</p>}
+              </form>
+            </section>}
+          </>;
+        })()}
       </>}
       {Boolean(slips.data?.length) && <section className="cp-slip-history"><h3>Transfer slip history</h3>{slips.data!.map((slip) => <article key={slip.id}><div className="cp-slip-history-title"><strong>{formatBookingMoney(slip.amount, slip.currency)}</strong><span className={'cp-slip-status ' + slip.status.toLowerCase()}>{slip.status === 'PENDING' ? 'Awaiting review' : slip.status === 'APPROVED' ? 'Approved' : 'Rejected'}</span></div><p>{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(slip.createdAt))}{slip.reference && ' · ' + slip.reference}</p><button type="button" onClick={() => { void download(slip); }}><Download size={14}/>{slip.fileName}</button>{slip.reviewNote && <p className="cp-review-note">Staff note: {slip.reviewNote}</p>}</article>)}</section>}
     </div><footer className="cp-checkout-footer"><ShieldCheck size={15}/><span>Payments are linked to this booking. Need help? Call {contactPhone}.</span></footer>
