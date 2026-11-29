@@ -199,6 +199,7 @@ const strings = {
     releaseHoldButton: 'Release slot',
     releaseHoldConfirm: 'Confirm release',
     keepHoldButton: 'Keep & pay',
+    moreDetails: 'More details',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -386,6 +387,7 @@ const strings = {
     releaseHoldButton: 'වේලාව නිදහස් කරන්න',
     releaseHoldConfirm: 'නිදහස් කිරීම තහවුරු කරන්න',
     keepHoldButton: 'තබාගෙන ගෙවන්න',
+    moreDetails: 'වැඩි විස්තර',
   },
 } as const;
 

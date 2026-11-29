@@ -218,9 +218,10 @@ function BookingDialogContent({
   });
   const bookingSlips = useQuery({
     queryKey: ["session", token, "booking-slips", booking?.id],
-    enabled: Boolean(token && booking && panel === "detail" && staff),
+    enabled: Boolean(token && booking && panel === "detail"),
     queryFn: ({ signal }) => api<{ id: string; amount: string; currency: string; reference?: string | null; fileName: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewNote?: string | null; createdAt: string }[]>("/payments/" + booking?.id + "/bank-transfer-slips", token, { signal }),
   });
+  const latestSlip = bookingSlips.data?.[0];
   const invoiceId = invoiceLink.data?.invoiceId;
   const bookingTimeZone = booking?.slot?.timeZone ?? timezone;
   const [payment, setPayment] = useState<"hold" | "full" | "deposit" | "wallet">(
@@ -614,7 +615,7 @@ function BookingDialogContent({
           </dl>
           {active && booking.holdExpiresAt && <p className="bk-copy"><Clock3 size={16} /> Hold expires at {formatBookingTime(booking.holdExpiresAt, timezone)}.</p>}
           {staff && unstaffed && <p className="bk-copy"><AlertCircle size={16} /> This slot has no roster coverage.</p>}
-          {staff && Boolean(bookingSlips.data?.length) && (
+          {Boolean(bookingSlips.data?.length) && (
             <div style={{ marginTop: "14px", borderTop: "1px solid #e2e8f0", paddingTop: "12px" }}>
               <strong style={{ display: "block", fontSize: "12px", marginBottom: "8px", color: "#334155" }}>Transfer slip timeline</strong>
               <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "8px" }}>
@@ -647,9 +648,11 @@ function BookingDialogContent({
           {active && canManage && <button type="button" className="bk-secondary" onClick={() => changePanel("reschedule")}>Reschedule</button>}
           {!staff && Number(booking.amountPaid) > 0 && <button type="button" className="bk-secondary" onClick={() => downloadBookingInvoicePdf({
             booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
+            slipStatus: latestSlip?.status, slipAmount: latestSlip?.amount, slipReference: latestSlip?.reference,
           })}><Download size={15} /> {t("downloadPdfInvoice")}</button>}
           {!staff && Number(booking.amountPaid) > 0 && <button type="button" className="bk-secondary" onClick={() => sendBookingPdfToWhatsApp({
             booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
+            slipStatus: latestSlip?.status, slipAmount: latestSlip?.amount, slipReference: latestSlip?.reference,
           })}><MessageCircle size={15} /> {t("sendPdfWhatsApp")}</button>}
           {!staff && active && balanceDue > 0 && onCheckout &&
             <button type="button" className="bk-primary" onClick={() => onCheckout(booking)}><CreditCard size={15} /> {t("confirmBooking")}</button>}

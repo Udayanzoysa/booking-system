@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, Eye, FileCheck2, RefreshCw, X } from 'lucide-react';
+import { Check, Download, Eye, FileCheck2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { api, apiOrigin, ApiError, json } from '../lib/api';
 import { formatBookingMoney } from './BookingDialog';
@@ -148,9 +148,44 @@ function ReviewDialog({ token, slip, decision, onClose, onReviewed }: {
 function SlipPreview({ url, fileName, mimeType, onClose }: { url: string; fileName: string; mimeType: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [zoom, setZoom] = useState(1);
+  const isPdf = mimeType === 'application/pdf';
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close(); }, []);
-  return <dialog ref={dialog} className="bank-slip-preview" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
-    <header><h2 id={titleId}>Transfer slip</h2><a href={url} download={fileName}><Download size={15}/> Download</a><button type="button" aria-label="Close transfer slip" onClick={onClose}><X size={20}/></button></header>
-    <p>{fileName}</p>{mimeType === 'application/pdf' ? <iframe src={url} title={'Transfer slip: ' + fileName} sandbox="allow-same-origin"/> : <img src={url} alt={'Transfer slip: ' + fileName}/>}
+  const zoomOut = () => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))));
+  const zoomIn = () => setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))));
+  const resetZoom = () => setZoom(1);
+  return <dialog ref={dialog} className="bank-slip-preview" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <header>
+      <h2 id={titleId}>Transfer slip</h2>
+      {!isPdf && (
+        <div className="bank-slip-zoom" role="group" aria-label="Zoom controls">
+          <button type="button" onClick={zoomOut} disabled={zoom <= 0.5} aria-label="Zoom out"><ZoomOut size={15}/></button>
+          <button type="button" onClick={resetZoom} aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
+          <button type="button" onClick={zoomIn} disabled={zoom >= 3} aria-label="Zoom in"><ZoomIn size={15}/></button>
+          {zoom !== 1 && <button type="button" onClick={resetZoom} aria-label="Fit to window"><RotateCcw size={14}/></button>}
+        </div>
+      )}
+      <a href={url} download={fileName}><Download size={15}/> Download</a>
+      <button type="button" aria-label="Close transfer slip" onClick={onClose}><X size={20}/></button>
+    </header>
+    <p>{fileName}</p>
+    {isPdf ? (
+      <iframe src={url} title={'Transfer slip: ' + fileName} sandbox="allow-same-origin"/>
+    ) : (
+      <div className="bank-slip-viewport">
+        <img
+          src={url}
+          alt={'Transfer slip: ' + fileName}
+          className={zoom > 1 ? 'is-zoomed' : ''}
+          style={{
+            width: zoom === 1 ? undefined : `${Math.round(zoom * 100)}%`,
+            maxWidth: zoom === 1 ? '100%' : 'none',
+            maxHeight: zoom === 1 ? 'calc(100dvh - 200px)' : 'none',
+            cursor: zoom > 1 ? 'zoom-out' : 'zoom-in',
+          }}
+          onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
+        />
+      </div>
+    )}
   </dialog>;
 }
