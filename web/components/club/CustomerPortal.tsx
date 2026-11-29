@@ -59,6 +59,9 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   const [showPassword, setShowPassword] = useState(false);
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [mobileInput, setMobileInput] = useState('');
+  const [mobileSaving, setMobileSaving] = useState(false);
+  const [mobileError, setMobileError] = useState('');
   const [googleLinkOpen, setGoogleLinkOpen] = useState(false);
   const [googleNotice, setGoogleNotice] = useState('');
   const [actionError, setActionError] = useState('');
@@ -160,7 +163,7 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   useEffect(() => {
     if (!signedIn) return;
     setAuthOpen(false);
-    if (!pendingSlotIds) return;
+    if (!pendingSlotIds || !profile.data?.phone) return;
     let cancelled = false;
     void availability.refetch().then(result => {
       if (cancelled) return;
@@ -173,7 +176,23 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     return () => { cancelled = true; };
   }, [signedIn, pendingSlotIds, timeZone, availability.refetch]);
   function acceptSession(result: SessionResponse) {
-    cache.clear(); setSelection(null); setInvoiceId(null); setCheckout(null); setAuthError(''); setActionError(''); setSession(result.session);
+    cache.clear(); setSelection(null); setInvoiceId(null); setCheckout(null); setAuthError(''); setActionError(''); setMobileError(''); setMobileInput(''); setSession(result.session);
+  }
+  async function saveMandatoryMobile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = mobileInput.trim();
+    if (!trimmed) { setMobileError(t('mobileRequiredBooking')); return; }
+    setMobileSaving(true);
+    setMobileError('');
+    try {
+      await api<Customer>('/customers/me', token, json('PATCH', { phone: trimmed }));
+      await profile.refetch();
+      refresh();
+    } catch (reason) {
+      setMobileError(reason instanceof Error ? reason.message : 'Enter a valid mobile number (e.g. 077 123 4567).');
+    } finally {
+      setMobileSaving(false);
+    }
   }
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setAuthPending(true); setAuthError('');
@@ -267,6 +286,23 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
       </>}
     </main><footer className="cp-footer"><span>STRIKZ CLUB · Pitipana, Homagama</span><a href={contactHref}><Phone size={14}/> {contactPhone}</a></footer>
     {authOpen && !signedIn && <PortalModal title="Player account" onClose={() => { if (!authPending) { setAuthOpen(false); setPendingSlotIds(null); } }}>{authContent}</PortalModal>}
+    {signedIn && !profile.isPending && !profile.data?.phone && (
+      <PortalModal title={t('completeProfileTitle')} lockClose onClose={() => undefined}>
+        <section className="cp-auth-card" aria-labelledby="mandatory-mobile-title">
+          <p className="cp-auth-intro" id="mandatory-mobile-title" style={{ marginTop: 0 }}>{t('completeProfileDesc')}</p>
+          <form onSubmit={(event) => { void saveMandatoryMobile(event); }}>
+            <label>{t('fullName')}<input disabled value={profile.data?.name ?? ''} readOnly/></label>
+            <label>{t('mobileNumber')}<input required autoFocus type="tel" autoComplete="tel" maxLength={24} value={mobileInput} onChange={(event) => setMobileInput(event.target.value)} placeholder={t('mobilePlaceholder')}/></label>
+            {mobileError && <p className="cp-error" role="alert">{mobileError}</p>}
+            <button className="cp-primary" type="submit" disabled={mobileSaving}>{mobileSaving ? t('creatingAccount') : t('saveMobileContinue')}<ArrowRight size={16}/></button>
+          </form>
+          <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <button type="button" className="cp-text-link" disabled={mobileSaving || authPending} onClick={() => void clearSession()}>{t('signOut')}</button>
+            <a className="cp-text-link" href={contactHref}>{contactPhone}</a>
+          </div>
+        </section>
+      </PortalModal>
+    )}
     {googleLinkOpen && signedIn && <PortalModal title="Connect your Google account" onClose={() => { if (!authPending) setGoogleLinkOpen(false); }}><div className="cp-google-link-panel"><p>Connect Google so you can sign in to your player account without entering a password next time.</p><GoogleSignIn tenantSlug={customerTenant} mode="link" disabled={authPending} onPendingChange={setAuthPending} onSuccess={(result) => { setGoogleLinkOpen(false); acceptSession(result); setGoogleNotice('Google connected. You can now use Continue with Google to sign in.'); }}/></div></PortalModal>}
     {inquiry && <PortalModal title="Arrange this session with the club" onClose={() => setInquiry(null)}><div className="cp-inquiry"><span className="cp-inquiry-badge">{t('callClubStatus')}</span><h3>Full Turf · {t('indoorGround')}</h3><p>{dateFormat(inquiry.startsAt, timeZone)} · {timeFormat(inquiry.startsAt, timeZone)}–{timeFormat(inquiry.endsAt, timeZone)}</p>{inquiry.price && <strong>{formatBookingMoney(inquiry.price, currency)}</strong>}<p>This session has a tentative or deposit reservation. The club can confirm availability and help arrange your booking.</p><a href={contactHref} className="cp-primary"><Phone size={18}/>{t('callClub')} {contactPhone}</a></div></PortalModal>}
     {selection && signedIn && <BookingDialog mode={selection} slots={dialogSlots} lanes={lanes} timezone={timeZone} currency={currency} staff={false} permissions={permissions} currentUser={{ id: principal.data!.userId, name: profile.data!.name }} needsPhone={!profile.data?.phone} advancePayment={paymentOptions.data?.advancePayment} clubPhone={contactPhone} customerPhoneNumber={profile.data?.phone} actions={actions} token={token} onViewInvoice={setInvoiceId} onCheckout={booking => { setSelection(null); setCheckout(booking); }} onClose={() => setSelection(null)}/>}
@@ -290,8 +326,8 @@ function PlayerBookingCard({ booking, timeZone, now, contactPhone, customerName,
     <footer><button type="button" className="cp-secondary" onClick={onOpen}>{t('viewBooking')}</button><button type="button" className="cp-secondary" onClick={() => downloadBookingInvoicePdf(pdfInput)}><Download size={14}/>{t('downloadPdfInvoice')}</button><button type="button" className="cp-secondary" onClick={() => sendBookingPdfToWhatsApp(pdfInput)}><MessageCircle size={14}/>{t('sendPdfWhatsApp')}</button>{active && Number(booking.balanceDue) > 0 && <button type="button" className="cp-primary" onClick={onPay}>{t('confirmBooking')}<ArrowRight size={15}/></button>}</footer>
   </article>;
 }
-function PortalModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function PortalModal({ title, lockClose = false, onClose, children }: { title: string; lockClose?: boolean; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null); const titleId = useId();
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close(); }, []);
-  return <dialog ref={dialog} className="cp-portal-modal" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }}><header><h2 id={titleId}>{title}</h2><button type="button" aria-label="Close" onClick={onClose}><X size={20}/></button></header>{children}</dialog>;
+  return <dialog ref={dialog} className="cp-portal-modal" aria-labelledby={titleId} onCancel={event => { event.preventDefault(); if (!lockClose) onClose(); }}><header><h2 id={titleId}>{title}</h2>{!lockClose && <button type="button" aria-label="Close" onClick={onClose}><X size={20}/></button>}</header>{children}</dialog>;
 }

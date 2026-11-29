@@ -186,6 +186,9 @@ const strings = {
     whatsappHint: 'Downloads your PDF invoice and opens our WhatsApp hotline',
     yourTentativeHold: 'Your hold · Confirm booking',
     callTheClub: 'Call the club',
+    completeProfileTitle: 'Mobile number required',
+    completeProfileDesc: 'To complete Google sign-in, please enter your mobile number so Strikz Club can confirm your bookings and contact you.',
+    saveMobileContinue: 'Save mobile number & continue',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -360,6 +363,9 @@ const strings = {
     whatsappHint: 'PDF ඉන්වොයිසිය බාගත කර WhatsApp අංකයට විවෘත කරයි',
     yourTentativeHold: 'ඔබේ රඳවා ගැනීම · තහවුරු කරන්න',
     callTheClub: 'ක්‍රීඩාංගණය අමතන්න',
+    completeProfileTitle: 'ජංගම දුරකථන අංකය අත්‍යවශ්‍යයි',
+    completeProfileDesc: 'Google ගිණුමෙන් පිවිසීම සම්පූර්ණ කිරීමට සහ ඔබගේ වෙන්කිරීම් තහවුරු කිරීමට කරුණාකර ජංගම දුරකථන අංකය ඇතුළත් කරන්න.',
+    saveMobileContinue: 'දුරකථන අංකය සුරැක ඉදිරියට යන්න',
   },
 } as const;
 
