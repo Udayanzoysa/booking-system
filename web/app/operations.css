@@ -123,6 +123,30 @@
 
 .ops-card-heading h2 { margin: 0; font-size: 15px; font-weight: 740; letter-spacing: -.015em; }
 .ops-card-heading input, .ops-card-heading select { max-width: min(100%, 228px); }
+.ops-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ops-modal {
+  margin: auto;
+  padding: 0;
+  width: min(520px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--ops-border);
+  border-radius: 15px;
+  background: #fff;
+  color: var(--ops-text);
+  box-shadow: 0 24px 80px #102c3b3b;
+}
+.ops-modal::backdrop { background: #0a1a2d86; backdrop-filter: blur(3px); }
+.ops-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--ops-border);
+}
+.ops-modal-header h2 { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.02em; }
+.ops-modal-body { padding: 16px 18px 20px; }
 .ops-card-body { min-width: 0; padding: 4px 16px 12px; }
 .ops-card-body > .ops-form { padding-top: 9px; }
 .ops-notice { padding: 10px 0 4px; margin: 0; color: var(--ops-muted); font-size: 13px; line-height: 1.55; }

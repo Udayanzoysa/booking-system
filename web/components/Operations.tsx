@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarClock, CircleAlert, CircleCheck, Clock3, KeyRound, Maximize2, Minimize2, Pencil, Plus, ShieldCheck, Tag, Trash2, Users, X } from 'lucide-react';
-import { createContext, useContext, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, json } from '../lib/api';
 import { civilDay, shiftDay, weekStart } from '../lib/dates';
 import { demoCustomers, demoDay, demoLanes, demoStaff } from '../lib/demo';
@@ -139,14 +139,40 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="ops-field"><span>{label}</span>{children}</label>;
 }
 
+function OpsModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="ops-modal"
+      aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <header className="ops-modal-header">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="ops-icon-button" aria-label={`Close ${title}`} onClick={onClose}><X size={18} /></button>
+      </header>
+      <div className="ops-modal-body">{children}</div>
+    </dialog>
+  );
+}
+
 function CommandForm({
-  children, label, onSubmit, command, reset = false,
+  children, label, onSubmit, command, reset = false, onSuccess,
 }: {
   children: ReactNode;
   label: string;
   onSubmit: (data: FormData) => Promise<unknown>;
   command: ReturnType<typeof useCommand>;
   reset?: boolean;
+  onSuccess?: () => void;
 }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,6 +180,7 @@ function CommandForm({
     const data = new FormData(form);
     if (await command.execute(() => onSubmit(data))) {
       if (reset) form.reset();
+      onSuccess?.();
     }
   }
 
@@ -242,10 +269,10 @@ function StaffField({ staff, name, value, labelText, required = false }: { staff
   );
 }
 
-function BranchForm({ branch, staff }: { branch?: Branch; staff: Staff[] }) {
+function BranchForm({ branch, staff, onSuccess }: { branch?: Branch; staff: Staff[]; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm label={branch ? 'Save branch' : 'Create branch'} command={command} reset={!branch} onSubmit={(data) => {
+    <CommandForm label={branch ? 'Save branch' : 'Create branch'} command={command} reset={!branch} onSuccess={onSuccess} onSubmit={(data) => {
       const fields = { name: textField(data, 'name'), timeZone: textField(data, 'timeZone'), webLeadOwnerId: textField(data, 'webLeadOwnerId') || null };
       return branch
         ? command.request(`/branches/${branch.id}`, 'PATCH', { ...fields, isActive: data.has('isActive') })
@@ -260,10 +287,10 @@ function BranchForm({ branch, staff }: { branch?: Branch; staff: Staff[] }) {
   );
 }
 
-function LaneForm({ branchId, lane }: { branchId: string; lane?: Lane }) {
+function LaneForm({ branchId, lane, onSuccess }: { branchId: string; lane?: Lane; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm label={lane ? 'Save ground' : 'Add ground'} command={command} reset={!lane} onSubmit={(data) => lane
+    <CommandForm label={lane ? 'Save ground' : 'Add ground'} command={command} reset={!lane} onSuccess={onSuccess} onSubmit={(data) => lane
       ? command.request(`/lanes/${lane.id}`, 'PATCH', { name: textField(data, 'name'), isActive: data.has('isActive') })
       : command.request('/lanes', 'POST', { branchId, name: textField(data, 'name'), type: 'TURF_NET' })}>
       <Field label="Ground name"><input name="name" defaultValue={lane?.name ?? 'Full Turf'} placeholder="Full Turf" required maxLength={120} /></Field>
@@ -276,6 +303,7 @@ function SlotSchedule({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
   const { demo } = useOps();
   const command = useCommand();
   const [day, setDay] = useState(() => civilDay(new Date(), branch.timeZone));
+  const [modalOpen, setModalOpen] = useState(false);
   const canManage = useAccess('MANAGE_LANES');
   const active = branch.isActive && lanes.some(({ isActive }) => isActive);
   const availability = useResource<{ slots: Slot[] }>(active && `/branches/${branch.id}/availability?${rangeQuery(day, 1)}`);
@@ -283,7 +311,19 @@ function SlotSchedule({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
 
   return (
     <div className="ops-layout">
-      <ShellCard title="Scheduled slots" action={<input aria-label="Scheduled slot date" value={day} type="date" onChange={(event) => event.target.value && setDay(event.target.value)} />}>
+      <ShellCard
+        title="Scheduled slots"
+        action={
+          <div className="ops-card-actions">
+            <input aria-label="Scheduled slot date" value={day} type="date" onChange={(event) => event.target.value && setDay(event.target.value)} />
+            {canManage && active && (
+              <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setModalOpen(true)}>
+                <Plus size={15} /> Add scheduled slot
+              </button>
+            )}
+          </div>
+        }
+      >
         <ResourceState resource={availability} />
         <Feedback command={command} />
         {slots.length > 0 ? (
@@ -301,15 +341,17 @@ function SlotSchedule({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
           </table></div>
         ) : !availability.isLoading && !availability.error && <Notice>No slots scheduled for this day.</Notice>}
       </ShellCard>
-      {canManage && active && <ShellCard title="Add scheduled slot">
-        <SlotForm branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} />
-        <ScheduleGenerator branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} defaultStartDate={day} />
-      </ShellCard>}
+      {modalOpen && canManage && active && (
+        <OpsModal title="Add scheduled slot" onClose={() => setModalOpen(false)}>
+          <SlotForm branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} onSuccess={() => setModalOpen(false)} />
+          <ScheduleGenerator branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} defaultStartDate={day} onSuccess={() => setModalOpen(false)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
 
-function ScheduleGenerator({ branch, lanes, defaultStartDate }: { branch: Branch; lanes: Lane[]; defaultStartDate: string }) {
+function ScheduleGenerator({ branch, lanes, defaultStartDate, onSuccess }: { branch: Branch; lanes: Lane[]; defaultStartDate: string; onSuccess?: () => void }) {
   const command = useCommand();
   return (
     <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
@@ -325,11 +367,14 @@ function ScheduleGenerator({ branch, lanes, defaultStartDate }: { branch: Branch
             className="ops-button"
             disabled={command.pending}
             onClick={() => void command.execute(
-              () => command.request(`/lanes/${lane.id}/slots/generate`, 'POST', {
-                startDate: defaultStartDate,
-                days: 14,
-                replaceUnbookedWeekendNight: true,
-              }),
+              async () => {
+                await command.request(`/lanes/${lane.id}/slots/generate`, 'POST', {
+                  startDate: defaultStartDate,
+                  days: 14,
+                  replaceUnbookedWeekendNight: true,
+                });
+                onSuccess?.();
+              },
               `Generated 14-day schedule for ${lane.name}`,
             )}
           >
@@ -341,10 +386,10 @@ function ScheduleGenerator({ branch, lanes, defaultStartDate }: { branch: Branch
   );
 }
 
-function SlotForm({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
+function SlotForm({ branch, lanes, onSuccess }: { branch: Branch; lanes: Lane[]; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label="Add slot" reset onSubmit={(data) => command.request(`/lanes/${textField(data, 'lane')}/slots`, 'POST', {
+    <CommandForm command={command} label="Add slot" reset onSuccess={onSuccess} onSubmit={(data) => command.request(`/lanes/${textField(data, 'lane')}/slots`, 'POST', {
       startsAt: branchDateTime(textField(data, 'startsAt'), branch.timeZone),
       endsAt: branchDateTime(textField(data, 'endsAt'), branch.timeZone),
       kind: textField(data, 'kind'),
@@ -364,19 +409,13 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
   const laneCommand = useCommand();
   const [activeTab, setActiveTab] = useState<'grounds' | 'slots' | 'branches' | 'settings'>(branch ? 'grounds' : 'branches');
   const [expandedAll, setExpandedAll] = useState(false);
-  const [showBranchForm, setShowBranchForm] = useState(!branches.length);
-  const [showLaneForm, setShowLaneForm] = useState(false);
-  const [selectedBranch, setSelectedBranch] = useState<string>();
-  const [selectedLane, setSelectedLane] = useState<string>();
-  const editingBranch = branches.find(({ id }) => id === selectedBranch);
-  const editingLane = lanes.find(({ id }) => id === selectedLane);
+  const [branchModal, setBranchModal] = useState<{ open: true; branch?: Branch } | null>(null);
+  const [laneModal, setLaneModal] = useState<{ open: true; lane?: Lane } | null>(null);
 
   const showGrounds = expandedAll || activeTab === 'grounds';
   const showSlots = expandedAll || activeTab === 'slots';
   const showBranches = expandedAll || activeTab === 'branches' || !branch;
   const showSettings = canEditBranch && (expandedAll || activeTab === 'settings');
-  const branchPanelOpen = Boolean(editingBranch || showBranchForm);
-  const lanePanelOpen = Boolean(editingLane || showLaneForm);
 
   return (
     <div className="ops-stack">
@@ -411,15 +450,8 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
           <ShellCard
             title={`Indoor ground · ${branch.name}`}
             action={canEditLane && branch.isActive && (
-              <button
-                type="button"
-                className="ops-text-button"
-                onClick={() => {
-                  setSelectedLane(undefined);
-                  setShowLaneForm((open) => (editingLane ? true : !open));
-                }}
-              >
-                {lanePanelOpen && !editingLane ? <><X size={15} /> Close form</> : <><Plus size={15} /> Add ground</>}
+              <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setLaneModal({ open: true })}>
+                <Plus size={15} /> Add ground
               </button>
             )}
           >
@@ -445,12 +477,7 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
                   >
                     {lane.isActive ? 'Disable' : 'Enable'}
                   </button>
-                  <button
-                    type="button"
-                    className="ops-icon-button"
-                    aria-label={`Edit ${lane.name}`}
-                    onClick={() => { setSelectedLane(lane.id); setShowLaneForm(true); }}
-                  >
+                  <button type="button" className="ops-icon-button" aria-label={`Edit ${lane.name}`} onClick={() => setLaneModal({ open: true, lane })}>
                     <Pencil size={15} />
                   </button>
                   <button
@@ -460,16 +487,7 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
                     disabled={laneCommand.pending}
                     onClick={() => {
                       if (window.confirm(`Delete ${lane.name}? All unbooked slots and pricing rules for this ground will be permanently removed.`)) {
-                        void laneCommand.execute(
-                          async () => {
-                            await laneCommand.request(`/lanes/${lane.id}`, 'DELETE');
-                            if (selectedLane === lane.id) {
-                              setSelectedLane(undefined);
-                              setShowLaneForm(false);
-                            }
-                          },
-                          `${lane.name} deleted`,
-                        );
+                        void laneCommand.execute(() => laneCommand.request(`/lanes/${lane.id}`, 'DELETE'), `${lane.name} deleted`);
                       }
                     }}
                   >
@@ -479,22 +497,6 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
               </div>
             )) : <Notice>No indoor ground at this arena yet.</Notice>}
           </ShellCard>
-          {canEditLane && lanePanelOpen && (branch.isActive || editingLane) && (
-            <ShellCard
-              title={editingLane ? 'Edit ground' : 'New ground'}
-              action={
-                <button
-                  type="button"
-                  className="ops-text-button"
-                  onClick={() => { setSelectedLane(undefined); setShowLaneForm(false); }}
-                >
-                  <X size={15} /> Close
-                </button>
-              }
-            >
-              <LaneForm key={editingLane ? `${editingLane.id}:${editingLane.isActive}` : 'new'} branchId={branch.id} lane={editingLane} />
-            </ShellCard>
-          )}
         </div>
       )}
 
@@ -505,15 +507,8 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
           <ShellCard
             title="Branches"
             action={canEditBranch && (
-              <button
-                type="button"
-                className="ops-text-button"
-                onClick={() => {
-                  setSelectedBranch(undefined);
-                  setShowBranchForm((open) => (editingBranch ? true : !open));
-                }}
-              >
-                {branchPanelOpen && !editingBranch ? <><X size={15} /> Close form</> : <><Plus size={15} /> Add branch</>}
+              <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setBranchModal({ open: true })}>
+                <Plus size={15} /> Add branch
               </button>
             )}
           >
@@ -523,38 +518,28 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
                 <div className="ops-row-main"><strong>{item.name}</strong><span>{item.code} · {item.timeZone}</span></div>
                 <Pill tone={item.isActive ? 'green' : 'grey'}>{item.isActive ? 'Active' : 'Inactive'}</Pill>
                 {canEditBranch && (
-                  <button
-                    type="button"
-                    className="ops-icon-button"
-                    aria-label={`Edit ${item.name}`}
-                    onClick={() => { setSelectedBranch(item.id); setShowBranchForm(true); }}
-                  >
+                  <button type="button" className="ops-icon-button" aria-label={`Edit ${item.name}`} onClick={() => setBranchModal({ open: true, branch: item })}>
                     <Pencil size={15} />
                   </button>
                 )}
               </div>
             )) : <Notice>Create your arena to start scheduling Full Turf.</Notice>}
           </ShellCard>
-          {canEditBranch && branchPanelOpen && (
-            <ShellCard
-              title={editingBranch ? 'Edit branch' : 'New branch'}
-              action={
-                <button
-                  type="button"
-                  className="ops-text-button"
-                  onClick={() => { setSelectedBranch(undefined); setShowBranchForm(false); }}
-                >
-                  <X size={15} /> Close
-                </button>
-              }
-            >
-              <BranchForm key={editingBranch?.id ?? 'new'} branch={editingBranch} staff={staff} />
-            </ShellCard>
-          )}
         </div>
       )}
 
       {showSettings && <TenantSettings />}
+
+      {laneModal && canEditLane && (
+        <OpsModal title={laneModal.lane ? 'Edit ground' : 'New ground'} onClose={() => setLaneModal(null)}>
+          <LaneForm key={laneModal.lane ? `${laneModal.lane.id}:${laneModal.lane.isActive}` : 'new'} branchId={branch!.id} lane={laneModal.lane} onSuccess={() => setLaneModal(null)} />
+        </OpsModal>
+      )}
+      {branchModal && canEditBranch && (
+        <OpsModal title={branchModal.branch ? 'Edit branch' : 'New branch'} onClose={() => setBranchModal(null)}>
+          <BranchForm key={branchModal.branch?.id ?? 'new'} branch={branchModal.branch} staff={staff} onSuccess={() => setBranchModal(null)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
@@ -661,11 +646,24 @@ function Roster({ branch, staff }: { branch: Branch; staff: Staff[] }) {
   const canEdit = useAccess('MANAGE_ROSTER');
   const command = useCommand();
   const [day, setDay] = useState(() => weekStart(civilDay(new Date(), branch.timeZone)));
+  const [modalOpen, setModalOpen] = useState(false);
   const shifts = useResource<Shift[]>(canEdit && `/branches/${branch.id}/roster?${rangeQuery(day, 7)}`);
   const scheduled = (shifts.data ?? []).filter((shift) => inRange(shift, day, 7, branch.timeZone));
   return (
     <div className="ops-layout">
-      <ShellCard title={`Weekly coverage · ${branch.name}`} action={<input aria-label="Week starting" type="date" value={day} onChange={(event) => event.target.value && setDay(event.target.value)} />}>
+      <ShellCard
+        title={`Weekly coverage · ${branch.name}`}
+        action={
+          <div className="ops-card-actions">
+            <input aria-label="Week starting" type="date" value={day} onChange={(event) => event.target.value && setDay(event.target.value)} />
+            {canEdit && (
+              <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setModalOpen(true)}>
+                <Plus size={15} /> Schedule shift
+              </button>
+            )}
+          </div>
+        }
+      >
         <ResourceState resource={shifts} />
         <Feedback command={command} />
         {demo && demoStaff.slice(1).map(({ name }, index) => <div className="ops-list-row" key={name}><div className="ops-row-main"><strong>{name}</strong><span>{index ? '14:00 – 22:00' : '06:00 – 14:00'}</span></div><Pill tone="green">Scheduled</Pill></div>)}
@@ -678,15 +676,19 @@ function Roster({ branch, staff }: { branch: Branch; staff: Staff[] }) {
           </div>
         )) : !shifts.isLoading && !shifts.error && <Notice>{canEdit ? 'No shifts scheduled for this week.' : 'You need roster access to view shifts.'}</Notice>)}
       </ShellCard>
-      {canEdit && <ShellCard title="Schedule a shift"><ShiftForm branch={branch} staff={staff} /></ShellCard>}
+      {modalOpen && canEdit && (
+        <OpsModal title="Schedule a shift" onClose={() => setModalOpen(false)}>
+          <ShiftForm branch={branch} staff={staff} onSuccess={() => setModalOpen(false)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
 
-function ShiftForm({ branch, staff }: { branch: Branch; staff: Staff[] }) {
+function ShiftForm({ branch, staff, onSuccess }: { branch: Branch; staff: Staff[]; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label="Add shift" reset onSubmit={(data) => command.request(`/branches/${branch.id}/roster`, 'POST', {
+    <CommandForm command={command} label="Add shift" reset onSuccess={onSuccess} onSubmit={(data) => command.request(`/branches/${branch.id}/roster`, 'POST', {
       staffId: textField(data, 'staff'), startsAt: branchDateTime(textField(data, 'startsAt'), branch.timeZone), endsAt: branchDateTime(textField(data, 'endsAt'), branch.timeZone),
     })}>
       <StaffField labelText="Staff member" name="staff" staff={staff} required />
@@ -707,7 +709,7 @@ function Customers() {
   const canEdit = useAccess('MANAGE_CUSTOMERS');
   const canReveal = useAccess('VIEW_CUSTOMER_PHONE');
   const [filter, setFilter] = useState('');
-  const [selected, setSelected] = useState<string>();
+  const [customerModal, setCustomerModal] = useState<{ open: true; customer?: Customer } | null>(null);
   const [revealed, setRevealed] = useState<{ id: string; phone: string | null }>();
   const [pendingPhone, setPendingPhone] = useState<string>();
   const [phoneError, setPhoneError] = useState('');
@@ -719,7 +721,6 @@ function Customers() {
   const rows = demo ? sampleCustomers : customers.data?.customers ?? [];
   const query = filter.trim().toLowerCase();
   const visible = rows.filter((row) => row.name.toLowerCase().includes(query) || row.email?.toLowerCase().includes(query) || row.phone?.includes(query));
-  const editing = rows.find(({ id }) => id === selected);
 
   async function reveal(id: string) {
     setPhoneError('');
@@ -737,7 +738,19 @@ function Customers() {
 
   return (
     <div className="ops-layout">
-      <ShellCard title="Customer directory" action={<input aria-label="Filter this page" placeholder="Search this page" value={filter} onChange={(event) => setFilter(event.target.value)} />}>
+      <ShellCard
+        title="Customer directory"
+        action={
+          <div className="ops-card-actions">
+            <input aria-label="Filter this page" placeholder="Search this page" value={filter} onChange={(event) => setFilter(event.target.value)} />
+            {canEdit && (
+              <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setCustomerModal({ open: true })}>
+                <Plus size={15} /> New customer
+              </button>
+            )}
+          </div>
+        }
+      >
         <ResourceState resource={customers} />
         {phoneError && <p className="ops-response ops-error" role="alert">{phoneError}</p>}
         {visible.length ? <div className="ops-table-scroll"><table><thead><tr><th>Customer</th><th>Phone</th><th>Wallet balance</th>{canEdit && <th><span className="ops-sr-only">Actions</span></th>}</tr></thead>
@@ -748,7 +761,7 @@ function Customers() {
                 <button className="ops-text-button" type="button" disabled={Boolean(pendingPhone)} onClick={() => void reveal(row.id)}>{pendingPhone === row.id ? 'Loading…' : revealed?.id === row.id ? 'Hide' : 'Reveal'}</button>
               )}</td>
               <td>{currency && currency + ' '}{Number(row.walletBalance).toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
-              {canEdit && <td><button type="button" className="ops-icon-button" aria-label={`Edit ${row.name}`} onClick={() => setSelected(row.id)}><Pencil size={15} /></button></td>}
+              {canEdit && <td><button type="button" className="ops-icon-button" aria-label={`Edit ${row.name}`} onClick={() => setCustomerModal({ open: true, customer: row })}><Pencil size={15} /></button></td>}
             </tr>
           ))}</tbody></table></div> : !customers.isLoading && !customers.error && <Notice>{canEdit || demo ? 'No customers match this page.' : 'You need customer access to view the directory.'}</Notice>}
         {(pages.length > 0 || customers.data?.nextCursor) && <div className="ops-inline">
@@ -758,17 +771,19 @@ function Customers() {
           }}>Next</button>
         </div>}
       </ShellCard>
-      {canEdit && <ShellCard title={editing ? 'Edit customer' : 'New customer'} action={editing && (
-        <button type="button" className="ops-text-button" onClick={() => setSelected(undefined)}><Plus size={15} /> New customer</button>
-      )}><CustomerForm key={editing?.id ?? 'new'} customer={editing} /></ShellCard>}
+      {customerModal && canEdit && (
+        <OpsModal title={customerModal.customer ? 'Edit customer' : 'New customer'} onClose={() => setCustomerModal(null)}>
+          <CustomerForm key={customerModal.customer?.id ?? 'new'} customer={customerModal.customer} onSuccess={() => setCustomerModal(null)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
 
-function CustomerForm({ customer }: { customer?: Customer }) {
+function CustomerForm({ customer, onSuccess }: { customer?: Customer; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label={customer ? 'Save customer' : 'Create customer'} reset={!customer} onSubmit={(data) => {
+    <CommandForm command={command} label={customer ? 'Save customer' : 'Create customer'} reset={!customer} onSuccess={onSuccess} onSubmit={(data) => {
       const phone = textField(data, 'phone');
       const fields = {
         name: textField(data, 'name'),
@@ -803,11 +818,19 @@ function policyFee(tier: Policy['tiers'][number]) {
 function Policies() {
   const { demo } = useOps();
   const canEdit = useAccess('MANAGE_POLICIES');
+  const [modalOpen, setModalOpen] = useState(false);
   const policies = useResource<Policy[]>('/cancellation-policies');
   const list = demo ? [samplePolicy] : policies.data ?? [];
   return (
     <div className="ops-layout">
-      <ShellCard title="Published policies">
+      <ShellCard
+        title="Published policies"
+        action={canEdit && (
+          <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setModalOpen(true)}>
+            <Plus size={15} /> Publish policy
+          </button>
+        )}
+      >
         <ResourceState resource={policies} />
         {list.length ? list.map((policy) => (
           <div className="ops-policy" key={policy.id}>
@@ -816,16 +839,20 @@ function Policies() {
           </div>
         )) : !policies.isLoading && !policies.error && <Notice>No cancellation policies published.</Notice>}
       </ShellCard>
-      {canEdit && <ShellCard title="Publish a policy"><PolicyForm /></ShellCard>}
+      {modalOpen && canEdit && (
+        <OpsModal title="Publish a policy" onClose={() => setModalOpen(false)}>
+          <PolicyForm onSuccess={() => setModalOpen(false)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
 
-function PolicyForm() {
+function PolicyForm({ onSuccess }: { onSuccess?: () => void }) {
   const command = useCommand();
   const [type, setType] = useState('PERCENT_OF_BOOKING_TOTAL');
   return (
-    <CommandForm command={command} label="Publish policy" onSubmit={(data) => command.request('/cancellation-policies', 'POST', {
+    <CommandForm command={command} label="Publish policy" reset onSuccess={onSuccess} onSubmit={(data) => command.request('/cancellation-policies', 'POST', {
       name: textField(data, 'name'), partialFeeType: type, partialFeeValue: textField(data, 'value'), allowWalletCredit: data.has('credit'),
     })}>
       <Field label="Policy name"><input name="name" placeholder="Standard cancellation" required maxLength={120} /></Field>
@@ -843,47 +870,81 @@ function Access({ staff }: { staff: Staff[] }) {
   const canRoles = useAccess('MANAGE_RBAC');
   const roles = useResource<Role[]>(canRoles && '/rbac/roles');
   const codes = useResource<string[]>(canRoles && '/rbac/permissions');
-  const [editing, setEditing] = useState<string>();
-  const selected = roles.data?.find(({ id }) => id === editing);
+  const [staffModalOpen, setStaffModalOpen] = useState(false);
+  const [roleModal, setRoleModal] = useState<{ open: true; role?: Role } | null>(null);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
   return (
     <div className="ops-stack">
       <div className="ops-layout">
-        <ShellCard title="Staff accounts">
+        <ShellCard
+          title="Staff accounts"
+          action={
+            <div className="ops-card-actions">
+              {canRoles && roles.data && roles.data.length > 0 && (
+                <button type="button" className="ops-button" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setAssignModalOpen(true)}>
+                  <ShieldCheck size={15} /> Assign role
+                </button>
+              )}
+              {canUsers && (
+                <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setStaffModalOpen(true)}>
+                  <Plus size={15} /> Add staff account
+                </button>
+              )}
+            </div>
+          }
+        >
           {(demo ? [{ id: 'staff', displayName: 'Nimal Perera', email: 'Staff administrator', isActive: true }] : staff).map((user) => (
             <div className="ops-list-row" key={user.id}><div className="ops-row-icon"><Users size={16} /></div><div className="ops-row-main"><strong>{user.displayName}</strong><span>{user.email}</span></div><Pill tone={user.isActive ? 'green' : 'grey'}>{user.isActive ? 'Active' : 'Inactive'}</Pill></div>
           ))}
           {!demo && !staff.length && <Notice>{canUsers ? 'No staff accounts found.' : 'You need staff account access to list accounts.'}</Notice>}
         </ShellCard>
-        {canUsers && <ShellCard title="Add staff account"><StaffForm /></ShellCard>}
       </div>
       <div className="ops-layout">
-        <ShellCard title="Permission roles">
+        <ShellCard
+          title="Permission roles"
+          action={canRoles && (
+            <button type="button" className="ops-button ops-primary" style={{ minHeight: '34px', padding: '0 12px' }} onClick={() => setRoleModal({ open: true })}>
+              <Plus size={15} /> New role
+            </button>
+          )}
+        >
           <ResourceState resource={roles} />
           {(demo ? ['Administrator', 'Booking staff', 'Web Customer'] : []).map((role) => <div key={role} className="ops-list-row"><div className="ops-row-icon"><ShieldCheck size={16} /></div><strong>{role}</strong></div>)}
           {roles.data?.map((role) => (
             <div className="ops-list-row" key={role.id}>
               <div className="ops-row-icon"><ShieldCheck size={16} /></div>
               <div className="ops-row-main"><strong>{role.name}</strong><span>{role.description ?? `${role.permissions.length} permissions`}</span></div>
-              {role.name !== 'Web Customer' && <button type="button" className="ops-icon-button" aria-label={`Edit ${role.name} permissions`} onClick={() => setEditing(role.id)}><Pencil size={15} /></button>}
+              {role.name !== 'Web Customer' && <button type="button" className="ops-icon-button" aria-label={`Edit ${role.name} permissions`} onClick={() => setRoleModal({ open: true, role })}><Pencil size={15} /></button>}
             </div>
           ))}
           {!demo && !canRoles && <Notice>You need role management access to view roles.</Notice>}
           {canRoles && roles.data && !roles.data.length && <Notice>No roles configured.</Notice>}
         </ShellCard>
-        {canRoles && <ShellCard title={selected ? 'Edit role permissions' : 'New role'} action={selected && <button className="ops-text-button" type="button" onClick={() => setEditing(undefined)}><Plus size={15} /> New role</button>}>
-          <ResourceState resource={codes} />
-          {codes.data && <RoleForm key={selected?.id ?? 'new'} role={selected} codes={codes.data} />}
-        </ShellCard>}
       </div>
-      {canRoles && roles.data && roles.data.length > 0 && <ShellCard title="Staff role assignments"><AssignmentForm roles={roles.data} staff={staff} /></ShellCard>}
+      {staffModalOpen && canUsers && (
+        <OpsModal title="Add staff account" onClose={() => setStaffModalOpen(false)}>
+          <StaffForm onSuccess={() => setStaffModalOpen(false)} />
+        </OpsModal>
+      )}
+      {roleModal && canRoles && (
+        <OpsModal title={roleModal.role ? 'Edit role permissions' : 'New role'} onClose={() => setRoleModal(null)}>
+          <ResourceState resource={codes} />
+          {codes.data && <RoleForm key={roleModal.role?.id ?? 'new'} role={roleModal.role} codes={codes.data} onSuccess={() => setRoleModal(null)} />}
+        </OpsModal>
+      )}
+      {assignModalOpen && canRoles && roles.data && (
+        <OpsModal title="Staff role assignments" onClose={() => setAssignModalOpen(false)}>
+          <AssignmentForm roles={roles.data} staff={staff} onSuccess={() => setAssignModalOpen(false)} />
+        </OpsModal>
+      )}
     </div>
   );
 }
 
-function StaffForm() {
+function StaffForm({ onSuccess }: { onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label="Create staff account" reset onSubmit={(data) => command.request('/users', 'POST', {
+    <CommandForm command={command} label="Create staff account" reset onSuccess={onSuccess} onSubmit={(data) => command.request('/users', 'POST', {
       displayName: textField(data, 'displayName'), email: textField(data, 'email'), password: data.get('password'),
     })}>
       <Field label="Name"><input name="displayName" required maxLength={120} /></Field>
@@ -893,10 +954,10 @@ function StaffForm() {
   );
 }
 
-function RoleForm({ role, codes }: { role?: Role; codes: string[] }) {
+function RoleForm({ role, codes, onSuccess }: { role?: Role; codes: string[]; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label={role ? 'Save permissions' : 'Create role'} reset={!role} onSubmit={(data) => {
+    <CommandForm command={command} label={role ? 'Save permissions' : 'Create role'} reset={!role} onSuccess={onSuccess} onSubmit={(data) => {
       const permissionCodes = data.getAll('permission');
       return role ? command.request(`/rbac/roles/${role.id}/permissions`, 'PUT', { permissionCodes }) : command.request('/rbac/roles', 'POST', {
         name: textField(data, 'name'), description: textField(data, 'description') || undefined, permissionCodes,
@@ -910,10 +971,10 @@ function RoleForm({ role, codes }: { role?: Role; codes: string[] }) {
   );
 }
 
-function AssignmentForm({ roles, staff }: { roles: Role[]; staff: Staff[] }) {
+function AssignmentForm({ roles, staff, onSuccess }: { roles: Role[]; staff: Staff[]; onSuccess?: () => void }) {
   const command = useCommand();
   return (
-    <CommandForm command={command} label="Save assignment" onSubmit={(data) => command.request(
+    <CommandForm command={command} label="Save assignment" onSuccess={onSuccess} onSubmit={(data) => command.request(
       `/rbac/users/${textField(data, 'userId')}/roles/${textField(data, 'roleId')}`, textField(data, 'action'),
     )}>
       <div className="ops-fields">
