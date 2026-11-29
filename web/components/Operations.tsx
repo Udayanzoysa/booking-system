@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, CircleAlert, CircleCheck, Clock3, KeyRound, Pencil, Plus, ShieldCheck, Tag, Trash2, Users, X } from 'lucide-react';
+import { Building2, CalendarClock, CircleAlert, CircleCheck, Clock3, KeyRound, Maximize2, Minimize2, Pencil, Plus, ShieldCheck, Tag, Trash2, Users, X } from 'lucide-react';
 import { createContext, useContext, useState, type FormEvent, type ReactNode } from 'react';
 import { api, json } from '../lib/api';
 import { civilDay, shiftDay, weekStart } from '../lib/dates';
@@ -362,30 +362,67 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
   const canEditBranch = useAccess('MANAGE_TENANT');
   const canEditLane = useAccess('MANAGE_LANES');
   const laneCommand = useCommand();
+  const [activeTab, setActiveTab] = useState<'grounds' | 'slots' | 'branches' | 'settings'>(branch ? 'grounds' : 'branches');
+  const [expandedAll, setExpandedAll] = useState(false);
+  const [showBranchForm, setShowBranchForm] = useState(!branches.length);
+  const [showLaneForm, setShowLaneForm] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<string>();
   const [selectedLane, setSelectedLane] = useState<string>();
   const editingBranch = branches.find(({ id }) => id === selectedBranch);
   const editingLane = lanes.find(({ id }) => id === selectedLane);
+
+  const showGrounds = expandedAll || activeTab === 'grounds';
+  const showSlots = expandedAll || activeTab === 'slots';
+  const showBranches = expandedAll || activeTab === 'branches' || !branch;
+  const showSettings = canEditBranch && (expandedAll || activeTab === 'settings');
+  const branchPanelOpen = Boolean(editingBranch || showBranchForm);
+  const lanePanelOpen = Boolean(editingLane || showLaneForm);
+
   return (
     <div className="ops-stack">
-      <div className="ops-layout">
-        <ShellCard title="Branches">
-          {branches.length ? branches.map((item) => (
-            <div key={item.id} className="ops-list-row">
-              <div className="ops-row-icon"><Building2 size={17} /></div>
-              <div className="ops-row-main"><strong>{item.name}</strong><span>{item.code} · {item.timeZone}</span></div>
-              <Pill tone={item.isActive ? 'green' : 'grey'}>{item.isActive ? 'Active' : 'Inactive'}</Pill>
-              {canEditBranch && <button type="button" className="ops-icon-button" aria-label={`Edit ${item.name}`} onClick={() => setSelectedBranch(item.id)}><Pencil size={15} /></button>}
-            </div>
-          )) : <Notice>Create your arena to start scheduling Full Turf.</Notice>}
-        </ShellCard>
-        {canEditBranch && <ShellCard title={editingBranch ? 'Edit branch' : 'New branch'} action={editingBranch && (
-          <button type="button" className="ops-text-button" onClick={() => setSelectedBranch(undefined)}><Plus size={15} /> New branch</button>
-        )}><BranchForm key={editingBranch?.id ?? 'new'} branch={editingBranch} staff={staff} /></ShellCard>}
+      <div className="ops-tabs-bar">
+        <div className="ops-tabs" role="tablist" aria-label="Arena management sections">
+          {branch && (
+            <button type="button" role="tab" aria-selected={!expandedAll && activeTab === 'grounds'} className={!expandedAll && activeTab === 'grounds' ? 'is-active' : ''} onClick={() => { setExpandedAll(false); setActiveTab('grounds'); }}>
+              Grounds ({lanes.length})
+            </button>
+          )}
+          {branch && (
+            <button type="button" role="tab" aria-selected={!expandedAll && activeTab === 'slots'} className={!expandedAll && activeTab === 'slots' ? 'is-active' : ''} onClick={() => { setExpandedAll(false); setActiveTab('slots'); }}>
+              Scheduled slots
+            </button>
+          )}
+          <button type="button" role="tab" aria-selected={!expandedAll && activeTab === 'branches'} className={!expandedAll && activeTab === 'branches' ? 'is-active' : ''} onClick={() => { setExpandedAll(false); setActiveTab('branches'); }}>
+            Branches ({branches.length})
+          </button>
+          {canEditBranch && (
+            <button type="button" role="tab" aria-selected={!expandedAll && activeTab === 'settings'} className={!expandedAll && activeTab === 'settings' ? 'is-active' : ''} onClick={() => { setExpandedAll(false); setActiveTab('settings'); }}>
+              Arena settings
+            </button>
+          )}
+        </div>
+        <button type="button" className="ops-button ops-expand-btn" aria-pressed={expandedAll} onClick={() => setExpandedAll((v) => !v)}>
+          {expandedAll ? <><Minimize2 size={14} /> Tab view</> : <><Maximize2 size={14} /> Expand all</>}
+        </button>
       </div>
-      {branch && <>
+
+      {showGrounds && branch && (
         <div className="ops-layout">
-          <ShellCard title={`Indoor ground · ${branch.name}`}>
+          <ShellCard
+            title={`Indoor ground · ${branch.name}`}
+            action={canEditLane && branch.isActive && (
+              <button
+                type="button"
+                className="ops-text-button"
+                onClick={() => {
+                  setSelectedLane(undefined);
+                  setShowLaneForm((open) => (editingLane ? true : !open));
+                }}
+              >
+                {lanePanelOpen && !editingLane ? <><X size={15} /> Close form</> : <><Plus size={15} /> Add ground</>}
+              </button>
+            )}
+          >
             <Feedback command={laneCommand} />
             {lanes.length ? lanes.map((lane) => (
               <div key={lane.id} className="ops-list-row">
@@ -408,18 +445,116 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
                   >
                     {lane.isActive ? 'Disable' : 'Enable'}
                   </button>
-                  <button type="button" className="ops-icon-button" aria-label={`Edit ${lane.name}`} onClick={() => setSelectedLane(lane.id)}><Pencil size={15} /></button>
+                  <button
+                    type="button"
+                    className="ops-icon-button"
+                    aria-label={`Edit ${lane.name}`}
+                    onClick={() => { setSelectedLane(lane.id); setShowLaneForm(true); }}
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ops-icon-button ops-danger"
+                    aria-label={`Delete ${lane.name}`}
+                    disabled={laneCommand.pending}
+                    onClick={() => {
+                      if (window.confirm(`Delete ${lane.name}? All unbooked slots and pricing rules for this ground will be permanently removed.`)) {
+                        void laneCommand.execute(
+                          async () => {
+                            await laneCommand.request(`/lanes/${lane.id}`, 'DELETE');
+                            if (selectedLane === lane.id) {
+                              setSelectedLane(undefined);
+                              setShowLaneForm(false);
+                            }
+                          },
+                          `${lane.name} deleted`,
+                        );
+                      }
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </>}
               </div>
             )) : <Notice>No indoor ground at this arena yet.</Notice>}
           </ShellCard>
-          {canEditLane && (branch.isActive || editingLane) && <ShellCard title={editingLane ? 'Edit ground' : 'New ground'} action={editingLane && (
-            <button type="button" className="ops-text-button" onClick={() => setSelectedLane(undefined)}><Plus size={15} /> New ground</button>
-          )}><LaneForm key={editingLane ? `${editingLane.id}:${editingLane.isActive}` : 'new'} branchId={branch.id} lane={editingLane} /></ShellCard>}
+          {canEditLane && lanePanelOpen && (branch.isActive || editingLane) && (
+            <ShellCard
+              title={editingLane ? 'Edit ground' : 'New ground'}
+              action={
+                <button
+                  type="button"
+                  className="ops-text-button"
+                  onClick={() => { setSelectedLane(undefined); setShowLaneForm(false); }}
+                >
+                  <X size={15} /> Close
+                </button>
+              }
+            >
+              <LaneForm key={editingLane ? `${editingLane.id}:${editingLane.isActive}` : 'new'} branchId={branch.id} lane={editingLane} />
+            </ShellCard>
+          )}
         </div>
-        <SlotSchedule branch={branch} lanes={lanes} />
-      </>}
-      {canEditBranch && <TenantSettings />}
+      )}
+
+      {showSlots && branch && <SlotSchedule branch={branch} lanes={lanes} />}
+
+      {showBranches && (
+        <div className="ops-layout">
+          <ShellCard
+            title="Branches"
+            action={canEditBranch && (
+              <button
+                type="button"
+                className="ops-text-button"
+                onClick={() => {
+                  setSelectedBranch(undefined);
+                  setShowBranchForm((open) => (editingBranch ? true : !open));
+                }}
+              >
+                {branchPanelOpen && !editingBranch ? <><X size={15} /> Close form</> : <><Plus size={15} /> Add branch</>}
+              </button>
+            )}
+          >
+            {branches.length ? branches.map((item) => (
+              <div key={item.id} className="ops-list-row">
+                <div className="ops-row-icon"><Building2 size={17} /></div>
+                <div className="ops-row-main"><strong>{item.name}</strong><span>{item.code} · {item.timeZone}</span></div>
+                <Pill tone={item.isActive ? 'green' : 'grey'}>{item.isActive ? 'Active' : 'Inactive'}</Pill>
+                {canEditBranch && (
+                  <button
+                    type="button"
+                    className="ops-icon-button"
+                    aria-label={`Edit ${item.name}`}
+                    onClick={() => { setSelectedBranch(item.id); setShowBranchForm(true); }}
+                  >
+                    <Pencil size={15} />
+                  </button>
+                )}
+              </div>
+            )) : <Notice>Create your arena to start scheduling Full Turf.</Notice>}
+          </ShellCard>
+          {canEditBranch && branchPanelOpen && (
+            <ShellCard
+              title={editingBranch ? 'Edit branch' : 'New branch'}
+              action={
+                <button
+                  type="button"
+                  className="ops-text-button"
+                  onClick={() => { setSelectedBranch(undefined); setShowBranchForm(false); }}
+                >
+                  <X size={15} /> Close
+                </button>
+              }
+            >
+              <BranchForm key={editingBranch?.id ?? 'new'} branch={editingBranch} staff={staff} />
+            </ShellCard>
+          )}
+        </div>
+      )}
+
+      {showSettings && <TenantSettings />}
     </div>
   );
 }

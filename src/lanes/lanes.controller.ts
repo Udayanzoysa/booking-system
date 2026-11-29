@@ -40,6 +40,13 @@ export class LanesController {
     return this.lanes.update(user.tenantId, laneId, dto);
   }
 
+  @Delete('lanes/:laneId')
+  @HttpCode(204)
+  @RequirePermissions(PermissionCode.MANAGE_LANES)
+  remove(@CurrentUser() user: AuthPrincipal, @Param('laneId', ParseUUIDPipe) laneId: string) {
+    return this.lanes.remove(user.tenantId, laneId);
+  }
+
   @Get('lanes/:laneId/pricing')
   @RequirePermissions(PermissionCode.MANAGE_PRICING)
   pricing(@CurrentUser() user: AuthPrincipal, @Param('laneId', ParseUUIDPipe) laneId: string) {

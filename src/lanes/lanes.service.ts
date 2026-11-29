@@ -114,6 +114,36 @@ export class LanesService {
     return lane;
   }
 
+  async remove(tenantId: string, laneId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockLanes(tx, tenantId, [laneId]);
+      const lane = await tx.lane.findUnique({
+        where: { tenantId_id: { tenantId, id: laneId } },
+        select: { id: true },
+      });
+      if (!lane) throw new NotFoundException('Ground not found');
+      const usedSlot = await tx.slotSchedule.findFirst({
+        where: {
+          tenantId,
+          laneId,
+          OR: [
+            { bookings: { some: { tenantId } } },
+            { rescheduledFrom: { some: { tenantId } } },
+            { rescheduledTo: { some: { tenantId } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (usedSlot) {
+        throw new ConflictException('This ground has booking history and cannot be deleted. Use Disable instead.');
+      }
+      await tx.lanePricingRule.deleteMany({ where: { tenantId, laneId } });
+      await tx.slotSchedule.deleteMany({ where: { tenantId, laneId } });
+      await tx.lane.delete({ where: { tenantId_id: { tenantId, id: laneId } } });
+    });
+    this.events.changed(tenantId);
+  }
+
   async replacePricing(tenantId: string, laneId: string, dto: ReplaceLanePricingDto) {
     const rules = [...dto.rules].sort((a, b) => a.dayOfWeek.localeCompare(b.dayOfWeek) || a.startMinute - b.startMinute);
     for (const [index, rule] of rules.entries()) {

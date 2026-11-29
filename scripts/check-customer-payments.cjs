@@ -264,6 +264,12 @@ async function main() {
     const detail = await get('/invoices/' + invoice.id, customer);
     assert.equal(Number(detail.amountDue), 0);
     assert.equal(detail.settlementStatus, 'SETTLED');
+    const bookedLaneId = fixture.slots[0].laneId;
+    await request('/lanes/' + bookedLaneId, admin, undefined, 'DELETE', 409);
+    const tempLane = await request('/lanes', admin, { branchId: fixture.branch.id, name: 'Removable Turf', type: 'TURF_NET' });
+    await request('/lanes/' + tempLane.id, customer, undefined, 'DELETE', 403);
+    await request('/lanes/' + tempLane.id, admin, undefined, 'DELETE', 204);
+    assert.equal((await get('/branches/' + fixture.branch.id + '/lanes', admin)).some(item => item.id === tempLane.id), false);
     const { readSlipAttachment } = require('../dist/payments/slip-storage');
     await assert.rejects(() => readSlipAttachment('../outside.pdf', 10));
     const { decryptPaymentSecret } = require('../dist/payments/payment-secrets');

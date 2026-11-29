@@ -12,8 +12,8 @@
 .ops-page-heading {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 14px;
+  margin-bottom: 14px;
 }
 
 .ops-page-icon {
@@ -56,12 +56,46 @@
 }
 
 .ops-demo-banner button { margin-inline-start: auto; }
-.ops-stack { display: grid; gap: 15px; min-width: 0; }
+.ops-stack { display: grid; gap: 12px; min-width: 0; }
+
+.ops-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ops-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ops-border);
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.ops-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--ops-muted);
+  border-radius: 7px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ops-tabs button:hover { color: var(--ops-text); }
+.ops-tabs button.is-active {
+  background: #fff;
+  color: var(--ops-action);
+  box-shadow: 0 2px 6px #142e4612;
+}
+.ops-expand-btn { min-height: 34px; padding: 5px 12px; font-size: 12px; }
 
 .ops-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(245px, .55fr);
-  gap: 15px;
+  gap: 12px;
   align-items: start;
 }
 
@@ -82,23 +116,23 @@
   justify-content: space-between;
   gap: 8px 14px;
   flex-wrap: wrap;
-  min-height: 58px;
-  padding: 12px 17px;
+  min-height: 48px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--ops-border);
 }
 
 .ops-card-heading h2 { margin: 0; font-size: 15px; font-weight: 740; letter-spacing: -.015em; }
 .ops-card-heading input, .ops-card-heading select { max-width: min(100%, 228px); }
-.ops-card-body { min-width: 0; padding: 5px 17px 14px; }
-.ops-card-body > .ops-form { padding-top: 11px; }
-.ops-notice { padding: 12px 0 5px; margin: 0; color: var(--ops-muted); font-size: 13px; line-height: 1.6; }
+.ops-card-body { min-width: 0; padding: 4px 16px 12px; }
+.ops-card-body > .ops-form { padding-top: 9px; }
+.ops-notice { padding: 10px 0 4px; margin: 0; color: var(--ops-muted); font-size: 13px; line-height: 1.55; }
 .ops-subtle { padding: 0; margin: 0; color: var(--ops-muted); font-size: 12px; line-height: 1.55; }
 .ops-list-row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-height: 58px;
-  padding-block: 10px;
+  gap: 10px;
+  min-height: 48px;
+  padding-block: 8px;
   border-bottom: 1px solid var(--ops-border);
   font-size: 13px;
 }
