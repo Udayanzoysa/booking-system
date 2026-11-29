@@ -267,7 +267,7 @@ function LaneForm({ branchId, lane }: { branchId: string; lane?: Lane }) {
       ? command.request(`/lanes/${lane.id}`, 'PATCH', { name: textField(data, 'name'), isActive: data.has('isActive') })
       : command.request('/lanes', 'POST', { branchId, name: textField(data, 'name'), type: 'TURF_NET' })}>
       <Field label="Ground name"><input name="name" defaultValue={lane?.name ?? 'Full Turf'} placeholder="Full Turf" required maxLength={120} /></Field>
-      {lane && <label className="ops-check"><input name="isActive" type="checkbox" defaultChecked={lane.isActive} /> Active ground</label>}
+      {lane && <label className="ops-check"><input name="isActive" type="checkbox" defaultChecked={lane.isActive} /> Active ground (uncheck to disable)</label>}
     </CommandForm>
   );
 }
@@ -361,6 +361,7 @@ function SlotForm({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
 function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches: Branch[]; staff: Staff[]; lanes: Lane[] }) {
   const canEditBranch = useAccess('MANAGE_TENANT');
   const canEditLane = useAccess('MANAGE_LANES');
+  const laneCommand = useCommand();
   const [selectedBranch, setSelectedBranch] = useState<string>();
   const [selectedLane, setSelectedLane] = useState<string>();
   const editingBranch = branches.find(({ id }) => id === selectedBranch);
@@ -385,17 +386,36 @@ function Venues({ branch, branches, staff, lanes }: { branch?: Branch; branches:
       {branch && <>
         <div className="ops-layout">
           <ShellCard title={`Indoor ground · ${branch.name}`}>
+            <Feedback command={laneCommand} />
             {lanes.length ? lanes.map((lane) => (
               <div key={lane.id} className="ops-list-row">
                 <div className="ops-row-main"><strong>{lane.name}</strong><span>{label(lane.type)}</span></div>
-                <Pill tone={lane.isActive ? 'green' : 'grey'}>{lane.isActive ? 'Active' : 'Inactive'}</Pill>
-                {canEditLane && <button type="button" className="ops-icon-button" aria-label={`Edit ${lane.name}`} onClick={() => setSelectedLane(lane.id)}><Pencil size={15} /></button>}
+                <Pill tone={lane.isActive ? 'green' : 'grey'}>{lane.isActive ? 'Active' : 'Disabled'}</Pill>
+                {canEditLane && <>
+                  <button
+                    type="button"
+                    className={lane.isActive ? 'ops-button ops-danger' : 'ops-button'}
+                    style={{ minHeight: '32px', padding: '0 11px', alignSelf: 'center' }}
+                    disabled={laneCommand.pending}
+                    onClick={() => {
+                      if (!lane.isActive || window.confirm(`Disable ${lane.name}? Customers will no longer see or book this ground.`)) {
+                        void laneCommand.execute(
+                          () => laneCommand.request(`/lanes/${lane.id}`, 'PATCH', { name: lane.name, isActive: !lane.isActive }),
+                          lane.isActive ? `${lane.name} disabled` : `${lane.name} enabled`,
+                        );
+                      }
+                    }}
+                  >
+                    {lane.isActive ? 'Disable' : 'Enable'}
+                  </button>
+                  <button type="button" className="ops-icon-button" aria-label={`Edit ${lane.name}`} onClick={() => setSelectedLane(lane.id)}><Pencil size={15} /></button>
+                </>}
               </div>
             )) : <Notice>No indoor ground at this arena yet.</Notice>}
           </ShellCard>
           {canEditLane && (branch.isActive || editingLane) && <ShellCard title={editingLane ? 'Edit ground' : 'New ground'} action={editingLane && (
             <button type="button" className="ops-text-button" onClick={() => setSelectedLane(undefined)}><Plus size={15} /> New ground</button>
-          )}><LaneForm key={editingLane?.id ?? 'new'} branchId={branch.id} lane={editingLane} /></ShellCard>}
+          )}><LaneForm key={editingLane ? `${editingLane.id}:${editingLane.isActive}` : 'new'} branchId={branch.id} lane={editingLane} /></ShellCard>}
         </div>
         <SlotSchedule branch={branch} lanes={lanes} />
       </>}
