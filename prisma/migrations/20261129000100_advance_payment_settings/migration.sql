@@ -1,0 +1,4 @@
+ALTER TABLE "PaymentSettings"
+  ADD COLUMN "advancePaymentEnabled" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "advanceType" TEXT NOT NULL DEFAULT 'PERCENT',
+  ADD COLUMN "advanceValue" DECIMAL(14,4) NOT NULL DEFAULT 0;

@@ -1,6 +1,6 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
-
-const PHONE = /^\+[1-9]\d{6,14}$/u;
+import { E164_PHONE, normalizePhone } from './phone';
 
 export class CustomerListQueryDto {
   @ValidateIf((_, value: unknown) => value !== undefined)
@@ -14,8 +14,9 @@ export class CreateCustomerDto {
   @MaxLength(120)
   name!: string;
 
+  @Transform(({ value }: { value: unknown }) => (value === null ? null : normalizePhone(value)))
   @IsOptional()
-  @Matches(PHONE, { message: 'phone must use international format' })
+  @Matches(E164_PHONE, { message: 'phone must use international format or 07XXXXXXXX' })
   phone?: string | null;
 
   @IsOptional()
@@ -31,8 +32,9 @@ export class UpdateOwnCustomerDto {
   @MaxLength(120)
   name?: string;
 
+  @Transform(({ value }: { value: unknown }) => (value === null ? null : normalizePhone(value)))
   @IsOptional()
-  @Matches(PHONE, { message: 'phone must use international format' })
+  @Matches(E164_PHONE, { message: 'phone must use international format or 07XXXXXXXX' })
   phone?: string | null;
 }
 

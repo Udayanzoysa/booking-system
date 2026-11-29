@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { DayOfWeek, Prisma, PrismaClient } from '@prisma/client';
 import { isEmail } from 'class-validator';
 import { hashPassword } from './auth/password';
+import { buildScheduleWindows, currentCivilDay } from './lanes/slot-schedule';
 import { PermissionCode, WEB_CUSTOMER_ROLE_NAME } from './rbac/permissions';
 
 const staffGrants = new Set<string>([
@@ -73,15 +74,14 @@ export async function bootstrapStrikz(prisma: PrismaClient): Promise<void> {
     } });
     if (price) {
       await tx.lanePricingRule.createMany({ data: Object.values(DayOfWeek).map(dayOfWeek => ({ tenantId, laneId: ground.id, dayOfWeek, tier: 'OFF_PEAK', startMinute: 0, endMinute: 1440, pricePerHour: price })) });
-      // Asia/Colombo has a fixed UTC+05:30 offset. Schedule local 07:00–22:00.
-      const offset = 330 * 60_000;
-      const midnight = Math.floor((Date.now() + offset) / 86_400_000) * 86_400_000 - offset;
-      const slots: Prisma.SlotScheduleCreateManyInput[] = [];
-      for (let day = 0; day < days; day++) for (let hour = 7; hour < 22; hour++) {
-        const startsAt = new Date(midnight + day * 86_400_000 + hour * 3_600_000);
-        if (+startsAt <= Date.now()) continue;
-        slots.push({ id: fixtureId(`${ground.id}/${startsAt.toISOString()}`), tenantId, laneId: ground.id, startsAt, endsAt: new Date(+startsAt + 3_600_000) });
-      }
+      const windows = buildScheduleWindows(currentCivilDay('Asia/Colombo'), days, 'Asia/Colombo');
+      const slots: Prisma.SlotScheduleCreateManyInput[] = windows.map(({ startsAt, endsAt }) => ({
+        id: fixtureId(`${ground.id}/${startsAt.toISOString()}`),
+        tenantId,
+        laneId: ground.id,
+        startsAt,
+        endsAt,
+      }));
       if (slots.length) await tx.slotSchedule.createMany({ data: slots });
     }
   }, { timeout: 20_000 });

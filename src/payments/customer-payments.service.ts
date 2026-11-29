@@ -26,9 +26,15 @@ import { readSlipAttachment, removeSlipAttachment, writeSlipAttachment } from '.
 const slipSelect = {
   id: true, bookingId: true, amount: true, currency: true, reference: true, fileName: true,
   mimeType: true, status: true, reviewNote: true, createdAt: true, reviewedAt: true,
-  booking: { select: { customer: { select: { name: true } }, slot: { select: {
-    startsAt: true, lane: { select: { name: true, branch: { select: { timeZone: true } } } },
-  } } } },
+  booking: {
+    select: {
+      customer: { select: { name: true } }, slot: {
+        select: {
+          startsAt: true, lane: { select: { name: true, branch: { select: { timeZone: true } } } },
+        }
+      }
+    }
+  },
 } satisfies Prisma.BankTransferSlipSelect;
 type SlipView = Prisma.BankTransferSlipGetPayload<{ select: typeof slipSelect }>;
 const view = ({ booking, ...slip }: SlipView) => ({
@@ -39,6 +45,7 @@ const emptySettings = {
   bankTransferEnabled: false, bankName: '', accountName: '', accountNumber: '', bankBranch: '', instructions: '',
   payhereConfigured: false, payhereEnabled: false, payhereSandbox: true, payhereMerchantId: '',
   payhereMerchantSecretEncrypted: '', payhereNotifyUrl: '', payhereReturnOrigin: '', contactPhone: '',
+  advancePaymentEnabled: false, advanceType: 'PERCENT', advanceValue: new Prisma.Decimal(0),
 };
 
 function environmentGatewayConfig(tenantSlug: string, notification = false) {
@@ -69,7 +76,7 @@ export class CustomerPaymentsService {
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
     private readonly availability: AvailabilityEvents,
-  ) {}
+  ) { }
 
   async settings(principal: AuthPrincipal) {
     const settings = await this.prisma.paymentSettings.findUnique({ where: { tenantId: principal.tenantId } });
@@ -105,7 +112,16 @@ export class CustomerPaymentsService {
         payhereReturnOrigin: dto.payhereReturnOrigin?.trim() ?? existing.payhereReturnOrigin,
         payhereMerchantSecretEncrypted: secret ? encryptPaymentSecret(principal.tenantId, secret)
           : dto.clearPayhereMerchantSecret ? '' : existing.payhereMerchantSecretEncrypted,
+        advancePaymentEnabled: dto.advancePaymentEnabled ?? existing.advancePaymentEnabled,
+        advanceType: dto.advanceType ?? existing.advanceType,
+        advanceValue: dto.advanceValue !== undefined ? new Prisma.Decimal(dto.advanceValue) : existing.advanceValue,
       };
+      if (fields.advancePaymentEnabled) {
+        if (fields.advanceValue.lte(0)) throw new BadRequestException('Enter an advance payment value greater than zero');
+        if (fields.advanceType === 'PERCENT' && fields.advanceValue.gt(100)) {
+          throw new BadRequestException('Advance percentage cannot exceed 100%');
+        }
+      }
       if (fields.bankTransferEnabled && (!fields.bankName || !fields.accountName || !fields.accountNumber)) {
         throw new BadRequestException('Enter the bank name, account holder and account number before enabling bank transfers');
       }
@@ -114,8 +130,10 @@ export class CustomerPaymentsService {
       if (gatewayTouched && fields.payhereEnabled) {
         if (!fields.payhereMerchantId || !fields.payhereMerchantSecretEncrypted) throw new BadRequestException('Enter the sandbox merchant ID and merchant secret before enabling PayHere.');
         const decrypted = decryptPaymentSecret(principal.tenantId, fields.payhereMerchantSecretEncrypted);
-        if (!validateGatewayUrls({ merchantId: fields.payhereMerchantId, secret: decrypted, tenantSlug: principal.tenantSlug,
-          notifyUrl: fields.payhereNotifyUrl, returnOrigin: fields.payhereReturnOrigin })) {
+        if (!validateGatewayUrls({
+          merchantId: fields.payhereMerchantId, secret: decrypted, tenantSlug: principal.tenantSlug,
+          notifyUrl: fields.payhereNotifyUrl, returnOrigin: fields.payhereReturnOrigin
+        })) {
           throw new BadRequestException('Enter a public HTTPS notification URL and a valid frontend return origin.');
         }
       }
@@ -137,8 +155,10 @@ export class CustomerPaymentsService {
     if (!settings?.payhereConfigured) return environmentGatewayConfig(tenantSlug, notification);
     if ((!notification && !settings.payhereEnabled) || !settings.payhereSandbox || !settings.payhereMerchantId || !settings.payhereMerchantSecretEncrypted) return null;
     try {
-      return validateGatewayUrls({ merchantId: settings.payhereMerchantId, secret: decryptPaymentSecret(tenantId, settings.payhereMerchantSecretEncrypted),
-        tenantSlug, notifyUrl: settings.payhereNotifyUrl, returnOrigin: settings.payhereReturnOrigin });
+      return validateGatewayUrls({
+        merchantId: settings.payhereMerchantId, secret: decryptPaymentSecret(tenantId, settings.payhereMerchantSecretEncrypted),
+        tenantSlug, notifyUrl: settings.payhereNotifyUrl, returnOrigin: settings.payhereReturnOrigin
+      });
     } catch { return null; }
   }
 
@@ -148,6 +168,11 @@ export class CustomerPaymentsService {
     return {
       payhere: { enabled: Boolean(config && config.tenantSlug === principal.tenantSlug), sandbox: true },
       contactPhone: bank.contactPhone || '070 126 1966',
+      advancePayment: {
+        enabled: bank.advancePaymentEnabled,
+        type: bank.advanceType,
+        value: bank.advanceValue,
+      },
       bankTransfer: {
         enabled: bank.bankTransferEnabled,
         bankName: bank.bankTransferEnabled ? bank.bankName : '',
@@ -174,8 +199,18 @@ export class CustomerPaymentsService {
       if (await tx.bankTransferSlip.count({ where: { tenantId: principal.tenantId, bookingId, status: BankTransferSlipStatus.PENDING } })) {
         throw new ConflictException('A bank transfer is awaiting review. Contact the arena before using another payment method.');
       }
-      const amount = (await invoicePayableAmount(tx, booking)).minus(booking.amountPaid);
-      if (amount.lte(0)) throw new ConflictException('This booking has no balance due');
+      const balance = (await invoicePayableAmount(tx, booking)).minus(booking.amountPaid);
+      if (balance.lte(0)) throw new ConflictException('This booking has no balance due');
+      const minimum = booking.depositRequired.gt(0)
+        ? Prisma.Decimal.min(balance, Prisma.Decimal.max(0, booking.depositRequired.minus(booking.amountPaid)))
+        : balance;
+      const amount = dto.amount !== undefined ? new Prisma.Decimal(dto.amount) : balance;
+      if (amount.lte(0) || amount.gt(balance)) {
+        throw new BadRequestException('The payment must be positive and cannot exceed the balance due');
+      }
+      if (amount.lt(balance) && (minimum.lte(0) || amount.lt(minimum))) {
+        throw new BadRequestException('Pay the full balance or at least the required advance amount');
+      }
       if (!amount.eq(amount.toDecimalPlaces(2))) throw new BadRequestException('PayHere requires an amount with at most two decimal places');
       const idempotencyKey = dto.idempotencyKey.toLowerCase();
       let checkout = await tx.payHereCheckout.findUnique({
@@ -188,27 +223,31 @@ export class CustomerPaymentsService {
           throw new ConflictException('This checkout attempt is no longer payable. Refresh and try again.');
         }
       } else {
-        checkout = await tx.payHereCheckout.create({ data: {
-          tenantId: principal.tenantId, bookingId, initiatedById: principal.userId, slotId: booking.slotId,
-          idempotencyKey, amount, currency: booking.currency, merchantId: config.merchantId,
-          merchantSecretEncrypted: paymentEncryptionAvailable() ? encryptPaymentSecret(principal.tenantId, config.secret) : undefined,
-        } });
+        checkout = await tx.payHereCheckout.create({
+          data: {
+            tenantId: principal.tenantId, bookingId, initiatedById: principal.userId, slotId: booking.slotId,
+            idempotencyKey, amount, currency: booking.currency, merchantId: config.merchantId,
+            merchantSecretEncrypted: paymentEncryptionAvailable() ? encryptPaymentSecret(principal.tenantId, config.secret) : undefined,
+          }
+        });
       }
       const customer = await tx.customer.findUniqueOrThrow({ where: { tenantId_id: { tenantId: principal.tenantId, id: booking.customerId } } });
       const names = customer.name.trim().split(/\s+/);
       const formatted = amount.toFixed(2);
       const checkoutSecret = checkout.merchantSecretEncrypted
         ? decryptPaymentSecret(principal.tenantId, checkout.merchantSecretEncrypted) : config.secret;
-      return { url: 'https://sandbox.payhere.lk/pay/checkout', fields: {
-        merchant_id: config.merchantId,
-        return_url: `${config.returnOrigin}/book?payment=return&booking=${booking.id}`,
-        cancel_url: `${config.returnOrigin}/book?payment=cancel&booking=${booking.id}`,
-        notify_url: config.notifyUrl, order_id: checkout.id,
-        items: `Arena booking ${booking.id.slice(0, 8)}`, currency: booking.currency, amount: formatted,
-        first_name: names[0] || 'Player', last_name: names.slice(1).join(' ') || names[0] || 'Player',
-        email: customer.email ?? '', phone: dto.billingPhone.trim(), address: dto.billingAddress.trim(), city: dto.billingCity.trim(), country: 'Sri Lanka',
-        hash: checkoutHash(checkout.merchantId, checkout.id, formatted, booking.currency, checkoutSecret),
-      } };
+      return {
+        url: 'https://sandbox.payhere.lk/pay/checkout', fields: {
+          merchant_id: config.merchantId,
+          return_url: `${config.returnOrigin}/book?payment=return&booking=${booking.id}`,
+          cancel_url: `${config.returnOrigin}/book?payment=cancel&booking=${booking.id}`,
+          notify_url: config.notifyUrl, order_id: checkout.id,
+          items: `Arena booking ${booking.id.slice(0, 8)}`, currency: booking.currency, amount: formatted,
+          first_name: names[0] || 'Player', last_name: names.slice(1).join(' ') || names[0] || 'Player',
+          email: customer.email ?? '', phone: dto.billingPhone.trim(), address: dto.billingAddress.trim(), city: dto.billingCity.trim(), country: 'Sri Lanka',
+          hash: checkoutHash(checkout.merchantId, checkout.id, formatted, booking.currency, checkoutSecret),
+        }
+      };
     });
   }
 
@@ -238,9 +277,11 @@ export class CustomerPaymentsService {
       const checkout = await tx.payHereCheckout.findUniqueOrThrow({ where: { id: initial.id } });
       if (checkout.paymentId && checkout.paymentId !== fields.payment_id) throw new ConflictException('Checkout already has another provider payment');
       if (fields.status_code === '-3') {
-        await tx.payHereCheckout.update({ where: { id: checkout.id }, data: {
-          status: PayHereCheckoutStatus.REVIEW, statusCode: '-3', reviewNote: 'PayHere reported a chargeback. Staff must reconcile the payment.',
-        } });
+        await tx.payHereCheckout.update({
+          where: { id: checkout.id }, data: {
+            status: PayHereCheckoutStatus.REVIEW, statusCode: '-3', reviewNote: 'PayHere reported a chargeback. Staff must reconcile the payment.',
+          }
+        });
         return { received: true, status: 'REVIEW' };
       }
       if (checkout.status === PayHereCheckoutStatus.SUCCEEDED || checkout.status === PayHereCheckoutStatus.REVIEW) {
@@ -257,16 +298,23 @@ export class CustomerPaymentsService {
         await this.assertCanPay(tx, booking, now);
         if (booking.slotId !== checkout.slotId) throw new ConflictException('Booking was rescheduled after checkout');
         const balance = (await invoicePayableAmount(tx, booking)).minus(booking.amountPaid);
-        if (!balance.eq(checkout.amount)) throw new ConflictException('The balance changed after checkout');
+        const minimum = booking.depositRequired.gt(0)
+          ? Prisma.Decimal.min(balance, Prisma.Decimal.max(0, booking.depositRequired.minus(booking.amountPaid)))
+          : balance;
+        if (balance.lt(checkout.amount) || (checkout.amount.lt(balance) && (minimum.lte(0) || checkout.amount.lt(minimum)))) {
+          throw new ConflictException('The balance changed after checkout');
+        }
       } catch (error) {
         if (!(error instanceof HttpException)) throw error;
         reviewNote = error.message;
       }
       if (reviewNote) {
-        await tx.payHereCheckout.update({ where: { id: checkout.id }, data: {
-          status: PayHereCheckoutStatus.REVIEW, paymentId: fields.payment_id, statusCode: '2',
-          reviewNote: 'Verified payment received but not applied: ' + reviewNote,
-        } });
+        await tx.payHereCheckout.update({
+          where: { id: checkout.id }, data: {
+            status: PayHereCheckoutStatus.REVIEW, paymentId: fields.payment_id, statusCode: '2',
+            reviewNote: 'Verified payment received but not applied: ' + reviewNote,
+          }
+        });
         return { received: true, status: 'REVIEW' };
       }
       const principal: AuthPrincipal = {
@@ -276,12 +324,16 @@ export class CustomerPaymentsService {
       const collection = await this.payments.applyCollection(tx, booking, principal, {
         amount: checkout.amount, method: PaymentMethod.ONLINE_GATEWAY, idempotencyKey: 'payhere:' + checkout.id,
       }, now);
-      await tx.paymentTransaction.update({ where: { id: collection.transaction.id }, data: {
-        provider: 'PAYHERE_SANDBOX', providerReference: fields.payment_id,
-      } });
-      await tx.payHereCheckout.update({ where: { id: checkout.id }, data: {
-        status: PayHereCheckoutStatus.SUCCEEDED, paymentId: fields.payment_id, statusCode: '2',
-      } });
+      await tx.paymentTransaction.update({
+        where: { id: collection.transaction.id }, data: {
+          provider: 'PAYHERE_SANDBOX', providerReference: fields.payment_id,
+        }
+      });
+      await tx.payHereCheckout.update({
+        where: { id: checkout.id }, data: {
+          status: PayHereCheckoutStatus.SUCCEEDED, paymentId: fields.payment_id, statusCode: '2',
+        }
+      });
       return { received: true, status: 'SUCCEEDED' };
     });
     this.availability.changed(initial.tenantId);
@@ -331,16 +383,18 @@ export class CustomerPaymentsService {
         const pending = await tx.bankTransferSlip.count({ where: { tenantId: principal.tenantId, bookingId, status: BankTransferSlipStatus.PENDING } });
         if (pending) throw new ConflictException('A transfer slip for this booking is already awaiting review');
         storagePath = await writeSlipAttachment(booking.id, newSlipId, attachment);
-        const slip = await tx.bankTransferSlip.create({ data: {
-          id: newSlipId, tenantId: principal.tenantId, bookingId, submittedById: principal.userId, idempotencyKey,
-          amount, currency: booking.currency, reference, fileSha256,
-          fileName: attachment.originalname.replace(/[\\/\x00-\x1f\x7f]/g, '_').slice(-180) || 'bank-slip',
-          mimeType: attachment.mimetype, fileSize: attachment.size, storagePath,
-          status: approve ? BankTransferSlipStatus.APPROVED : BankTransferSlipStatus.PENDING,
-          reviewedById: approve ? principal.userId : undefined,
-          reviewedAt: approve ? now : undefined,
-          reviewNote: approve ? 'Transfer verified and recorded by staff.' : undefined,
-        }, select: slipSelect });
+        const slip = await tx.bankTransferSlip.create({
+          data: {
+            id: newSlipId, tenantId: principal.tenantId, bookingId, submittedById: principal.userId, idempotencyKey,
+            amount, currency: booking.currency, reference, fileSha256,
+            fileName: attachment.originalname.replace(/[\\/\x00-\x1f\x7f]/g, '_').slice(-180) || 'bank-slip',
+            mimeType: attachment.mimetype, fileSize: attachment.size, storagePath,
+            status: approve ? BankTransferSlipStatus.APPROVED : BankTransferSlipStatus.PENDING,
+            reviewedById: approve ? principal.userId : undefined,
+            reviewedAt: approve ? now : undefined,
+            reviewNote: approve ? 'Transfer verified and recorded by staff.' : undefined,
+          }, select: slipSelect
+        });
         if (approve) await this.payments.applyCollection(tx, booking, principal, {
           amount, method: PaymentMethod.BANK_TRANSFER, idempotencyKey: 'bank-slip:' + newSlipId,
         }, now);
@@ -380,9 +434,11 @@ export class CustomerPaymentsService {
       const booking = await this.prisma.booking.findUniqueOrThrow({ where: { tenantId_id: { tenantId: principal.tenantId, id: slip.bookingId } } });
       await assertOwner(this.prisma, principal, booking);
     }
-    const file = await this.prisma.bankTransferSlip.findUniqueOrThrow({ where: { id }, select: {
-      attachment: true, storagePath: true, mimeType: true, fileName: true, fileSize: true,
-    } });
+    const file = await this.prisma.bankTransferSlip.findUniqueOrThrow({
+      where: { id }, select: {
+        attachment: true, storagePath: true, mimeType: true, fileName: true, fileSize: true,
+      }
+    });
     const attachment = file.storagePath ? await readSlipAttachment(file.storagePath, file.fileSize)
       : file.attachment ? Buffer.from(file.attachment) : null;
     if (!attachment) throw new NotFoundException('Attachment not found');
@@ -405,9 +461,11 @@ export class CustomerPaymentsService {
           amount: slip.amount, method: PaymentMethod.BANK_TRANSFER, idempotencyKey: 'bank-slip:' + slip.id,
         }, now);
       }
-      return view(await tx.bankTransferSlip.update({ where: { id }, data: {
-        status: dto.decision, reviewedById: principal.userId, reviewedAt: now, reviewNote: dto.note?.trim() || null,
-      }, select: slipSelect }));
+      return view(await tx.bankTransferSlip.update({
+        where: { id }, data: {
+          status: dto.decision, reviewedById: principal.userId, reviewedAt: now, reviewNote: dto.note?.trim() || null,
+        }, select: slipSelect
+      }));
     });
     this.availability.changed(principal.tenantId);
     return result;

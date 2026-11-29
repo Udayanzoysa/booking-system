@@ -201,7 +201,7 @@
 .cal-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--status-accent, #71859c); }
 .cal-dot.is-available { background: white; border: 1.5px solid #8ca4bb; }
 .cal-legend-peak { color: #865800; }
-.is-paid { --status-accent: #269977; --status-text: #135e4c; --status-fill: #e7f6ee; }
+.is-paid { --status-accent: #dc2626; --status-text: #991b1b; --status-fill: #fee2e2; }
 .is-reserved { --status-accent: #2a84bb; --status-text: #145477; --status-fill: #e7f4fc; }
 .is-held { --status-accent: #db9b26; --status-text: #744c12; --status-fill: #fff4dc; }
 .is-maintenance { --status-accent: #8092a7; --status-text: #4d5f75; --status-fill: #eef2f6; }

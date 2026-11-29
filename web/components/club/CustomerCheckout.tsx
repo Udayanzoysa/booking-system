@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Building2, CheckCircle2, Clock3, CreditCard, Download, FileUp, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { api, apiOrigin, json } from '../../lib/api';
+import { useLanguage } from '../../lib/i18n';
 import { formatBookingMoney, type Booking } from '../BookingDialog';
 
 type PaymentOptions = {
   payhere: { enabled: boolean; sandbox: true };
   bankTransfer: { enabled: boolean; bankName: string; accountName: string; accountNumber: string; branch?: string; instructions?: string };
+  advancePayment?: { enabled: boolean; type: 'PERCENT' | 'FIXED'; value: string };
 };
 type Slip = {
   id: string; bookingId: string; amount: string; currency: string; reference?: string | null;
@@ -17,6 +19,7 @@ type Slip = {
 type Props = { booking: Booking; token: string; timeZone: string; contactPhone?: string; onClose: () => void; onChanged: () => void };
 
 export function CustomerCheckout({ booking: initialBooking, token, timeZone, contactPhone = '070 126 1966', onClose, onChanged }: Props) {
+  const { t } = useLanguage();
   const phoneDigits = contactPhone.replace(/[^\d+]/g, '');
   const contactHref = 'tel:' + (phoneDigits.startsWith('0') ? '+94' + phoneDigits.slice(1) : phoneDigits);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,6 +39,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   const balance = Number(booking.balanceDue);
   const deposit = Number((booking as Booking & { depositRequired?: string }).depositRequired ?? '0');
   const minimumPayment = deposit > 0 ? Math.max(0.01, Math.min(balance, deposit - Number(booking.amountPaid))) : balance;
+  const hasAdvanceChoice = minimumPayment < balance;
   const active = (booking.status === 'CONFIRMED' || booking.status === 'HELD' && Boolean(booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) > now))
     && (!booking.slot || Date.parse(booking.slot.startsAt) > now);
   const bank = options.data?.bankTransfer;
@@ -44,6 +48,9 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close(); }, []);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
   useEffect(() => { if (bookingQuery.data && (bookingQuery.data.amountPaid !== initialBooking.amountPaid || bookingQuery.data.status !== initialBooking.status)) onChanged(); }, [bookingQuery.data?.amountPaid, bookingQuery.data?.status]);
+  useEffect(() => {
+    setAmount((hasAdvanceChoice ? minimumPayment : balance).toFixed(2));
+  }, [hasAdvanceChoice, minimumPayment, balance]);
 
   function operationKey(signature: string) {
     if (!keys.current.has(signature)) keys.current.set(signature, crypto.randomUUID());
@@ -52,6 +59,10 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   async function payHere(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (running.current) return;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) < minimumPayment || Number(amount) > balance) {
+      setError(minimumPayment === balance ? 'This booking requires the full remaining balance of ' + formatBookingMoney(balance, booking.currency) + '.' : 'Enter an amount from ' + formatBookingMoney(minimumPayment, booking.currency) + ' to ' + formatBookingMoney(balance, booking.currency) + '.');
+      return;
+    }
     const billing = new FormData(event.currentTarget);
     running.current = true;
     setPending(true); setError(''); setNotice('');
@@ -59,7 +70,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
       const billingAddress = String(billing.get('billingAddress') ?? '').trim();
       const billingCity = String(billing.get('billingCity') ?? '').trim();
       const billingPhone = String(billing.get('billingPhone') ?? '').trim();
-      const checkout = await api<{ url: string; fields: Record<string, string> }>('/payments/' + booking.id + '/payhere', token, json('POST', { idempotencyKey: operationKey(JSON.stringify(['payhere', booking.balanceDue, billingAddress, billingCity, billingPhone])), billingAddress, billingCity, billingPhone }));
+      const checkout = await api<{ url: string; fields: Record<string, string> }>('/payments/' + booking.id + '/payhere', token, json('POST', { amount, idempotencyKey: operationKey(JSON.stringify(['payhere', amount, billingAddress, billingCity, billingPhone])), billingAddress, billingCity, billingPhone }));
       const target = new URL(checkout.url);
       if (target.protocol !== 'https:' || target.hostname !== 'sandbox.payhere.lk' || target.pathname !== '/pay/checkout') throw new Error('The sandbox payment page is unavailable. Contact the club.');
       const form = document.createElement('form');
@@ -102,22 +113,32 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not download attachment.'); }
   }
   return <dialog ref={dialog} className="cp-checkout" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
-    <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>Pay for your session</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
+    <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
     <div className="cp-checkout-content">
-      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName ?? 'Cricket session'}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div><div><span>Balance due</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} already paid</small></div></section>
+      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName ?? 'Full Turf'}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div><div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div></section>
       {booking.status === 'HELD' && booking.holdExpiresAt && <div className="cp-checkout-hold"><Clock3 size={17}/><span>Slot held until {new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}. Payment must be verified before the hold expires.</span></div>}
       {(error || options.error || slips.error || bookingQuery.error) && <p className="cp-error" role="alert">{error || options.error?.message || slips.error?.message || bookingQuery.error?.message}</p>}
       {notice && <p className="cp-checkout-success" role="status"><CheckCircle2 size={18}/>{notice}</p>}
       {fullyPaid ? <div className="cp-checkout-paid"><CheckCircle2 size={30}/><h3>Payment complete</h3><p>Your booking balance is settled.</p></div> : !active ? <p className="cp-error"><AlertCircle size={17}/>This booking is no longer open for payment. Contact the club if you already transferred funds.</p> : <>
-        <div className="cp-payment-tabs" role="group" aria-label="Payment method"><button type="button" aria-pressed={method === 'payhere'} onClick={() => { setMethod('payhere'); setError(''); }}><CreditCard size={20}/><span><strong>PayHere</strong><small>Sandbox checkout</small></span></button><button type="button" aria-pressed={method === 'bank'} onClick={() => { setMethod('bank'); setError(''); void options.refetch(); }}><Building2 size={20}/><span><strong>Bank transfer</strong><small>Upload your transfer slip</small></span></button></div>
+        {hasAdvanceChoice && (
+          <div className="cp-payment-tabs" role="group" aria-label={t('paymentAmountChoice')}>
+            <button type="button" aria-pressed={Number(amount) === Number(minimumPayment.toFixed(2))} onClick={() => { setAmount(minimumPayment.toFixed(2)); setError(''); }}>
+              <span><strong>{t('payAdvance')}</strong><small>{formatBookingMoney(minimumPayment, booking.currency)}</small></span>
+            </button>
+            <button type="button" aria-pressed={Number(amount) === Number(balance.toFixed(2))} onClick={() => { setAmount(balance.toFixed(2)); setError(''); }}>
+              <span><strong>{t('payFull')}</strong><small>{formatBookingMoney(balance, booking.currency)}</small></span>
+            </button>
+          </div>
+        )}
+        <div className="cp-payment-tabs" role="group" aria-label="Payment method"><button type="button" aria-pressed={method === 'payhere'} onClick={() => { setMethod('payhere'); setError(''); }}><CreditCard size={20}/><span><strong>{t('payhereLabel')}</strong><small>{t('payhereSub')}</small></span></button><button type="button" aria-pressed={method === 'bank'} onClick={() => { setMethod('bank'); setError(''); void options.refetch(); }}><Building2 size={20}/><span><strong>{t('bankTransferLabel')}</strong><small>{t('bankTransferSub')}</small></span></button></div>
         {options.isPending ? <p role="status" className="cp-muted">Loading payment methods…</p> : method === 'payhere' ? <section className="cp-payhere-panel">
           <span className="cp-sandbox-badge">SANDBOX · TEST PAYMENTS</span><h3>Pay securely with PayHere</h3>
-          <p>Continue to PayHere’s sandbox to pay the remaining {formatBookingMoney(booking.balanceDue, booking.currency)}. This environment is for testing.</p>
+          <p>{t('customAmount')}: <strong>{formatBookingMoney(Number(amount || balance), booking.currency)}</strong> (remaining balance {formatBookingMoney(booking.balanceDue, booking.currency)}).</p>
           {options.data?.payhere.enabled && <form className="cp-slip-form cp-billing-form" onSubmit={(event) => { void payHere(event); }}>
             <label>Billing address<input required name="billingAddress" autoComplete="street-address" maxLength={160}/></label>
-            <div className="cp-slip-fields"><label>City<input required name="billingCity" autoComplete="address-level2" maxLength={80}/></label><label>Phone number<input required name="billingPhone" autoComplete="tel" type="tel" maxLength={24} placeholder="e.g. +94771234567"/></label></div>
+            <div className="cp-slip-fields"><label>City<input required name="billingCity" autoComplete="address-level2" maxLength={80}/></label><label>Phone number<input required name="billingPhone" autoComplete="tel" type="tel" maxLength={24} placeholder="e.g. 0771234567"/></label></div>
             <p className="cp-muted">Your booking updates after PayHere sends a verified payment notification.</p>
-            <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Opening checkout…' : 'Continue to PayHere'}<ArrowRight size={16}/></button>
+            <button className="cp-primary" disabled={pending || Boolean(pendingSlip)}>{pending ? 'Opening checkout…' : t('continuePayHere')}<ArrowRight size={16}/></button>
           </form>}
           {!options.data?.payhere.enabled && <p className="cp-payment-unavailable">PayHere sandbox is being set up. Please use bank transfer when available or contact the club.</p>}
           {pendingSlip && <p className="cp-payment-unavailable">A bank transfer is awaiting review. Please wait for the club to review it before making another payment.</p>}

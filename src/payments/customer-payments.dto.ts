@@ -1,10 +1,16 @@
 import { BankTransferSlipStatus } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { WalletCollectionDto } from './payments.dto';
+import { normalizePhone } from '../tenants/phone';
 
 export class PayHereCheckoutDto {
   @IsUUID()
   idempotencyKey!: string;
+
+  @IsOptional()
+  @Matches(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/)
+  amount?: string;
 
   @IsString()
   @MaxLength(160)
@@ -14,6 +20,7 @@ export class PayHereCheckoutDto {
   @MaxLength(80)
   billingCity!: string;
 
+  @Transform(({ value }: { value: unknown }) => normalizePhone(value))
   @Matches(/^[+\d][\d ()-]{6,23}$/)
   billingPhone!: string;
 }
@@ -111,6 +118,18 @@ export class PaymentSettingsDto {
   @IsString()
   @MaxLength(30)
   contactPhone?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  advancePaymentEnabled?: boolean;
+
+  @IsOptional()
+  @IsIn(['PERCENT', 'FIXED'])
+  advanceType?: 'PERCENT' | 'FIXED';
+
+  @IsOptional()
+  @Matches(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/)
+  advanceValue?: string;
 }
 
 export interface SlipAttachment {

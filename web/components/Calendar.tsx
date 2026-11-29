@@ -92,7 +92,7 @@ function calendarClock(timeZone: string) {
 }
 
 function slotTime(minute: number) {
-  return [Math.floor(minute / 60), minute % 60].map((value) => String(value).padStart(2, "0")).join(":");
+  return [Math.floor(minute / 60) % 24, minute % 60].map((value) => String(value).padStart(2, "0")).join(":");
 }
 
 function isReservation(slot: CalendarSlot) {
@@ -195,7 +195,12 @@ export default function Calendar({
     for (const slot of slots) {
       const starts = clock(slot.startsAt);
       const ends = clock(slot.endsAt);
+      const overnightEarly = ends.date === shiftDay(starts.date, 1) && ends.minute <= 180;
       for (const [day, entries] of days) {
+        if (overnightEarly) {
+          if (day === starts.date) entries.push({ slot, start: starts.minute, end: 1440 + ends.minute });
+          continue;
+        }
         if (day < starts.date || day > ends.date) continue;
         const start = day === starts.date ? starts.minute : 0;
         const end = day === ends.date ? ends.minute : 1440;

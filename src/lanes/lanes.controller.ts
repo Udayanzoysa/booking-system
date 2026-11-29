@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthPrincipal } from '../auth/auth-principal';
 import { PermissionCode, RequirePermissions } from '../rbac/permissions';
-import { CreateLaneDto, CreateSlotDto, ReplaceLanePricingDto, UpdateLaneDto } from './lanes.dto';
+import { CreateLaneDto, CreateSlotDto, GenerateScheduleDto, ReplaceLanePricingDto, UpdateLaneDto } from './lanes.dto';
 import { LanesService } from './lanes.service';
 import { TimeRangeDto } from './time-range.dto';
 
@@ -64,6 +64,16 @@ export class LanesController {
     @Body() dto: CreateSlotDto,
   ) {
     return this.lanes.createSlot(user.tenantId, laneId, dto);
+  }
+
+  @Post('lanes/:laneId/slots/generate')
+  @RequirePermissions(PermissionCode.MANAGE_LANES)
+  generateSchedule(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('laneId', ParseUUIDPipe) laneId: string,
+    @Body() dto: GenerateScheduleDto,
+  ) {
+    return this.lanes.generateSchedule(user.tenantId, laneId, dto);
   }
 
   @Delete('lanes/:laneId/slots/:slotId')

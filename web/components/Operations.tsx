@@ -303,7 +303,40 @@ function SlotSchedule({ branch, lanes }: { branch: Branch; lanes: Lane[] }) {
       </ShellCard>
       {canManage && active && <ShellCard title="Add scheduled slot">
         <SlotForm branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} />
+        <ScheduleGenerator branch={branch} lanes={lanes.filter(({ isActive }) => isActive)} defaultStartDate={day} />
       </ShellCard>}
+    </div>
+  );
+}
+
+function ScheduleGenerator({ branch, lanes, defaultStartDate }: { branch: Branch; lanes: Lane[]; defaultStartDate: string }) {
+  const command = useCommand();
+  return (
+    <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
+      <Feedback command={command} />
+      <p className="ops-notice" style={{ marginBottom: '10px' }}>
+        Generate a 14-day schedule from {defaultStartDate}: Weekdays use 1-hour slots (07:00–23:00); Weekends use 1-hour daytime slots (07:00–17:00) and fixed 2-hour night blocks (17:00–19:00, 19:00–21:00, 21:00–23:00, 23:00–01:00).
+      </p>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        {lanes.map((lane) => (
+          <button
+            key={lane.id}
+            type="button"
+            className="ops-button"
+            disabled={command.pending}
+            onClick={() => void command.execute(
+              () => command.request(`/lanes/${lane.id}/slots/generate`, 'POST', {
+                startDate: defaultStartDate,
+                days: 14,
+                replaceUnbookedWeekendNight: true,
+              }),
+              `Generated 14-day schedule for ${lane.name}`,
+            )}
+          >
+            <CalendarClock size={16} /> Generate 14-day schedule ({lane.name})
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

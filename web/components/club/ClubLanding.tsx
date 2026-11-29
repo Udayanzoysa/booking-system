@@ -3,25 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-
-const links = [
-  { id: 'home', label: 'Home' },
-  { id: 'sports', label: 'Sports' },
-  { id: 'arena', label: 'The arena' },
-  { id: 'faq', label: 'FAQs' },
-];
-
-const questions = [
-  ['Where is Strikz Club?', 'Strikz Club is in Pitipana, Homagama, near NSBM. Use the directions link in the arena section to find the venue.'],
-  ['Can we play late at night?', 'The indoor arena is open 24 hours. Check the booking page for scheduled cricket slots, including late-night and early-morning sessions.'],
-  ['How do I book cricket or futsal?', 'For cricket, choose an available session on the booking page and sign in or create your player account. For futsal, call 070 126 1966 to arrange your session with the club.'],
-  ['When is my slot confirmed?', 'Your booking page shows the current reservation and payment status. An unpaid hold reserves your slot until its displayed expiry. Contact the club to arrange payment or confirm any special requirements.'],
-];
-
-const sports = [
-  { name: 'Cricket', value: 'cricket', image: 'cricket', description: 'Find your next cricket session' },
-  { name: 'Futsal', value: 'futsal', image: 'futsal', description: 'Get your squad on the court' },
-];
+import { LanguageToggle, useLanguage } from '../../lib/i18n';
 
 const venuePhotos = [
   { image: 'arena', caption: 'Street view', alt: 'Illuminated Strikz Club sign and the entrance facing the road in Pitipana' },
@@ -32,14 +14,22 @@ const venuePhotos = [
 const directions = 'https://www.google.com/maps/search/?api=1&query=Strikz+Club+Pitipana+Homagama';
 
 function SiteHeader() {
+  const { t } = useLanguage();
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState('home');
 
+  const links = [
+    { id: 'home', label: t('navHome') },
+    { id: 'sports', label: t('navSports') },
+    { id: 'arena', label: t('navArena') },
+    { id: 'faq', label: t('navFaq') },
+  ];
+
   useEffect(() => {
     let frame = 0;
-    const sections = links.slice(1).map(({ id }) => document.getElementById(id)).filter((section): section is HTMLElement => Boolean(section));
+    const sections = ['sports', 'arena', 'faq'].map((id) => document.getElementById(id)).filter((section): section is HTMLElement => Boolean(section));
     function update() {
       frame = 0;
       const threshold = (header.current?.offsetHeight ?? 72) + window.innerHeight * 0.2;
@@ -95,11 +85,14 @@ function SiteHeader() {
       <a className="clubBrand clubHeaderBrand" href="#home" aria-label="Strikz Club home" onClick={() => setMenuOpen(false)}>
         <i aria-hidden="true" className="mark"><b/><b/><b/></i><strong>STRIKZ<span> CLUB</span></strong>
       </a>
-      <Link className="clubHeaderBook" href="/book?sport=cricket" onClick={() => setMenuOpen(false)}>Book a slot <span aria-hidden="true">↗</span></Link>
-      <button type="button" className="clubHeaderToggle" aria-expanded={menuOpen} aria-controls="club-navigation"
-        aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} ref={toggle} onClick={() => setMenuOpen(!menuOpen)}>
-        <i aria-hidden="true"/><i aria-hidden="true"/>
-      </button>
+      <div className="clubHeaderTools">
+        <LanguageToggle className="is-dark"/>
+        <Link className="clubHeaderBook" href="/book?sport=cricket" onClick={() => setMenuOpen(false)}>{t('bookASlot')} <span aria-hidden="true">↗</span></Link>
+        <button type="button" className="clubHeaderToggle" aria-expanded={menuOpen} aria-controls="club-navigation"
+          aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} ref={toggle} onClick={() => setMenuOpen(!menuOpen)}>
+          <i aria-hidden="true"/><i aria-hidden="true"/>
+        </button>
+      </div>
       <nav id="club-navigation" className="clubHeaderNav" data-open={menuOpen} aria-label="Main navigation">
         {links.map(({ id, label }) => <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>)}
       </nav>
@@ -108,6 +101,7 @@ function SiteHeader() {
 }
 
 function Walkthrough() {
+  const { t } = useLanguage();
   const movie = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -141,18 +135,18 @@ function Walkthrough() {
     <div className="shade" aria-hidden="true"/>
     <div className="wrap heroInner">
       <div className="heroCopy">
-        <p className="rubric"><span className="signal" aria-hidden="true"/> Pitipana, Homagama</p>
-        <h1 id="hero-heading"><span>GAME ON.</span><em>LIGHTS ON.</em></h1>
-        <p className="heroLead">Indoor cricket &amp; futsal, around the clock.<br/>Bring your squad to the turf near NSBM.</p>
+        <p className="rubric"><span className="signal" aria-hidden="true"/> {t('locationVal')}</p>
+        <h1 id="hero-heading"><span>{t('heroTitle1')}</span><em>{t('heroTitle2')}</em></h1>
+        <p className="heroLead">{t('heroLead1')}<br/>{t('heroLead2')}</p>
         <div className="actions">
-          <Link className="cta" href="/book?sport=cricket">Book your slot <span aria-hidden="true">→</span></Link>
-          <a className="heroExplore" href="#sports">Explore sports <span aria-hidden="true">↓</span></a>
+          <Link className="cta" href="/book?sport=cricket">{t('heroCta')} <span aria-hidden="true">→</span></Link>
+          <a className="heroExplore" href="#sports">{t('heroExplore')} <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <div className="heroRail">
-        <div className="hoursCue"><b aria-hidden="true"/> Open 24 hours</div>
+        <div className="hoursCue"><b aria-hidden="true"/> {t('open24Hours')}</div>
         {!unavailable && <button type="button" className="movieControl" onClick={() => playing ? movie.current?.pause() : play()}>
-          <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>{playing ? 'Pause tour' : 'Play tour'}
+          <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>{playing ? t('pauseTour') : t('playTour')}
         </button>}
       </div>
     </div>
@@ -175,7 +169,21 @@ function VenueGallery() {
 }
 
 function ClubContent() {
+  const { t } = useLanguage();
   const content = useRef<HTMLDivElement>(null);
+
+  const sports = [
+    { name: t('cricketTitle'), value: 'cricket', image: 'cricket', description: t('cricketDesc'), comingSoon: false },
+    { name: t('futsalTitle'), value: 'futsal', image: 'futsal', description: t('futsalDesc'), comingSoon: true },
+  ];
+
+  const questions = [
+    [t('faqQ1'), t('faqA1')],
+    [t('faqQ2'), t('faqA2')],
+    [t('faqQ3'), t('faqA3')],
+    [t('faqQ4'), t('faqA4')],
+  ];
+
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -192,30 +200,42 @@ function ClubContent() {
     <section className="sportsSection" id="sports" aria-labelledby="sports-heading">
       <div className="wrap">
         <div className="sportsHead" data-reveal>
-          <div><p className="rubric"><b className="line"/> The sports</p><h2 id="sports-heading" className="displayTitle">PICK YOUR <em>GAME.</em></h2></div>
-          <p className="sportsIntro">Choose your sport and bring your squad.<br/>We’ll see you on the turf.</p>
+          <div><p className="rubric"><b className="line"/> {t('sportsEyebrow')}</p><h2 id="sports-heading" className="displayTitle">{t('sportsTitle1')}<em>{t('sportsTitle2')}</em></h2></div>
+          <p className="sportsIntro">{t('sportsIntro1')}<br/>{t('sportsIntro2')}</p>
         </div>
-        <div className="sportGrid">{sports.map((sport) => <Link className="sportCard" key={sport.name} href={'/book?sport=' + sport.value}
-          aria-label={'Book indoor ' + sport.name.toLowerCase()} data-reveal>
-          <Image src={'/strikz/images/' + sport.image + '.webp'} alt="" width={640} height={420} sizes="(max-width: 760px) 90vw, 45vw"/>
-          <span className="sportDetails"><strong>{sport.name}</strong><span>{sport.description}</span></span><span className="cardArrow" aria-hidden="true">↗</span>
-        </Link>)}</div>
+        <div className="sportGrid">{sports.map((sport) => sport.comingSoon ? (
+          <div className="sportCard is-coming-soon" key={sport.value} aria-label={`${sport.name} — ${t('comingSoon')}`} data-reveal>
+            <Image src={'/strikz/images/' + sport.image + '.webp'} alt="" width={640} height={420} sizes="(max-width: 760px) 90vw, 45vw"/>
+            <span className="sportDetails">
+              <span className="sport-soon-badge">{t('comingSoon')}</span>
+              <strong>{sport.name}</strong>
+              <span>{sport.description}</span>
+            </span>
+            <span className="cardArrow" aria-hidden="true">{t('comingSoon')}</span>
+          </div>
+        ) : (
+          <Link className="sportCard" key={sport.value} href={'/book?sport=' + sport.value}
+            aria-label={'Book indoor ' + sport.name.toLowerCase()} data-reveal>
+            <Image src={'/strikz/images/' + sport.image + '.webp'} alt="" width={640} height={420} sizes="(max-width: 760px) 90vw, 45vw"/>
+            <span className="sportDetails"><strong>{sport.name}</strong><span>{sport.description}</span></span><span className="cardArrow" aria-hidden="true">↗</span>
+          </Link>
+        ))}</div>
       </div>
     </section>
     <section className="arenaFeature" id="arena" aria-labelledby="arena-heading">
       <div className="wrap arenaGrid">
         <VenueGallery/>
         <div className="venueCopy" data-reveal>
-          <p className="rubric"><b className="line"/> The arena</p><h2 id="arena-heading" className="displayTitle">FIND THE<br/><em>ARENA.</em></h2>
-          <p>Look for the Strikz Club sign in Pitipana, near NSBM. The covered turf is open for cricket and futsal day and night.</p>
-          <dl className="venueFacts"><div><dt>Playing hours</dt><dd>24 hours daily</dd></div><div><dt>Location</dt><dd>Pitipana, Homagama</dd></div></dl>
-          <a className="venueLink" href={directions} target="_blank" rel="noopener noreferrer">Get directions <span aria-hidden="true">↗</span></a>
+          <p className="rubric"><b className="line"/> {t('arenaEyebrow')}</p><h2 id="arena-heading" className="displayTitle">{t('arenaTitle1')}<br/><em>{t('arenaTitle2')}</em></h2>
+          <p>{t('arenaDesc')}</p>
+          <dl className="venueFacts"><div><dt>{t('playingHours')}</dt><dd>{t('playingHoursVal')}</dd></div><div><dt>{t('location')}</dt><dd>{t('locationVal')}</dd></div></dl>
+          <a className="venueLink" href={directions} target="_blank" rel="noopener noreferrer">{t('getDirections')} <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
     <section className="faqSection" id="faq" aria-labelledby="faq-heading">
       <div className="wrap faqGrid">
-        <div data-reveal><p className="rubric"><b className="line"/> Booking help</p><h2 id="faq-heading" className="displayTitle">COURT<br/><em>QUESTIONS.</em></h2></div>
+        <div data-reveal><p className="rubric"><b className="line"/> {t('faqEyebrow')}</p><h2 id="faq-heading" className="displayTitle">{t('faqTitle1')}<br/><em>{t('faqTitle2')}</em></h2></div>
         <div className="faqList" data-reveal>{questions.map(([question, answer]) => <details key={question}>
           <summary>{question}<span aria-hidden="true"/></summary><p>{answer}</p>
         </details>)}</div>
@@ -225,20 +245,21 @@ function ClubContent() {
 }
 
 function SiteFooter() {
+  const { t } = useLanguage();
   return <footer className="club-footer" aria-label="Strikz Club footer">
     <div className="wrap club-footer-inner">
       <div className="club-footer-main">
         <div className="club-footer-identity">
           <a className="club-footer-wordmark" href="#home" aria-label="Strikz Club home">STRIKZ <span>CLUB</span></a>
-          <p>24-hour indoor cricket &amp; futsal arena</p>
-          <a className="club-footer-location" href={directions} target="_blank" rel="noopener noreferrer">Pitipana, Homagama · Near NSBM <span aria-hidden="true">↗</span></a>
+          <p>{t('footerTagline')}</p>
+          <a className="club-footer-location" href={directions} target="_blank" rel="noopener noreferrer">{t('locationVal')} · Near NSBM <span aria-hidden="true">↗</span></a>
         </div>
         <nav className="club-footer-links" aria-label="Footer navigation">
-          <h2>Explore</h2><a href="#sports">Sports</a><a href="#arena">The arena</a><a href="#faq">FAQs</a><Link href="/book">Book a session</Link>
+          <h2>{t('footerExplore')}</h2><a href="#sports">{t('navSports')}</a><a href="#arena">{t('navArena')}</a><a href="#faq">{t('navFaq')}</a><Link href="/book">{t('bookASlot')}</Link>
         </nav>
         <div className="club-footer-contact">
-          <h2>Bookings</h2><a className="club-footer-phone" href="tel:+94701261966">070 126 1966</a>
-          <Link className="club-footer-book" href="/book?sport=cricket">Book a slot <span aria-hidden="true">↗</span></Link>
+          <h2>{t('footerBookings')}</h2><a className="club-footer-phone" href="tel:+94701261966">070 126 1966</a>
+          <Link className="club-footer-book" href="/book?sport=cricket">{t('bookASlot')} <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
       <div className="club-footer-base">

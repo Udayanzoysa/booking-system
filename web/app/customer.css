@@ -140,7 +140,7 @@
 .cp-calendar-legend i { width:7px; height:7px; border-radius:2px; background:#d7ddd0; }
 .cp-calendar-legend i.available { background:#7b9b40; }
 .cp-calendar-legend i.held { background:#d2ad57; }
-.cp-calendar-legend i.reserved { background:#7b8b96; }
+.cp-calendar-legend i.reserved { background:#dc2626; }
 .cp-calendar-legend small { margin-left:auto; font-size:10px; }
 .cp-calendar-scroll { overflow:auto; max-height:660px; overscroll-behavior:contain; }
 .cp-calendar-grid { display:grid; grid-template-columns:62px repeat(var(--cp-columns),minmax(170px,1fr)); min-width:460px; position:relative; }
@@ -160,8 +160,8 @@
 .cp-calendar-slot:disabled { opacity:.85; cursor:default; }
 .cp-calendar-slot.held { background:#fff5df; border-color:#eddbb3; border-left-color:#c9a04a; color:#735622; }
 .cp-calendar-slot.held > span { color:#94753a; }
-.cp-calendar-slot.reserved,.cp-calendar-slot.paid { background:#edf1f3; color:#52606a; border-color:#d9e1e5; border-left-color:#8b9ca7; }
-.cp-calendar-slot.reserved > span,.cp-calendar-slot.paid > span { color:#6b7b85; }
+.cp-calendar-slot.paid { background:#fee2e2; color:#991b1b; border-color:#fca5a5; border-left-color:#dc2626; }
+.cp-calendar-slot.paid > span { color:#b91c1c; }
 .cp-calendar-slot.maintenance,.cp-calendar-slot.unpriced { background:#f4f4f0; color:#7a8173; border-color:#e2e5db; border-left-color:#bfc8b2; }
 .cp-calendar-empty { padding:20px; color:#6d7b61; font-size:12px; text-align:center; }
 .cp-payment-return { display:flex; align-items:center; gap:10px; font-size:12px; background:#edf3e2; border:1px solid #d2dfbe; padding:13px 16px; margin-bottom:20px; border-radius:4px; }

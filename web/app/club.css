@@ -395,4 +395,8 @@
 .club-site .clubBrand { display: inline-flex; align-items: center; gap: 11px; white-space: nowrap; }
 .club-site .clubBrand strong { font: italic 800 32px/.9 var(--display); letter-spacing: -.04em; }
 .club-site .clubBrand strong span { color: var(--lime); }
+.club-site .clubHeaderTools { display: inline-flex; align-items: center; gap: 10px; }
+.club-site .sport-soon-badge { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: #c1fa43; color: #10130f; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.club-site .sportCard.is-coming-soon { cursor: default; opacity: .92; }
+.club-site .sportCard.is-coming-soon .cardArrow { color: #cbd5c3; border-color: #ffffff4d; font-size: 13px; width: auto; padding: 0 12px; border-radius: 999px; height: 34px; }
 @media (max-width: 760px) { .club-site { --header-height: 64px; } .club-site .clubHeaderBrand strong { font-size: clamp(22px, 6vw, 30px); } }

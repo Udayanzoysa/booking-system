@@ -146,6 +146,7 @@ export class BookingsService {
     }
     if (dto.initialPayment) requirePermission(principal, PermissionCode.RECORD_PAYMENT);
 
+    const headcount = dto.headcount ?? 1;
     const slotIds = this.createSlotIds(dto);
     const laneId = await this.findSlotLane(tenantId, slotIds[0]);
     const result = await this.prisma.$transaction(async (tx) => {
@@ -163,6 +164,12 @@ export class BookingsService {
         select: { id: true },
       });
       if (!customer) throw new NotFoundException('Customer profile not found');
+      if (!assisted && dto.contactPhone) {
+        await tx.customer.update({
+          where: { tenantId_id: { tenantId, id: customer.id } },
+          data: { phone: dto.contactPhone },
+        });
+      }
 
       const initialKey = dto.initialPayment?.idempotencyKey ?? dto.initialWalletPaymentKey;
       const idempotencyKey = initialKey?.toLowerCase();
@@ -177,9 +184,9 @@ export class BookingsService {
           if (
             previous.creatorId !== userId || previous.customerId !== customer.id
             || previous.slotId !== slot.id || previous.leadSource !== leadSource
-            || (assisted && previous.leadOwnerId !== leadOwnerId.toLowerCase()) || previous.headcount !== dto.headcount
+            || (assisted && previous.leadOwnerId !== leadOwnerId.toLowerCase()) || previous.headcount !== headcount
             || (dto.cancellationPolicyId && previous.cancellationPolicyId !== dto.cancellationPolicyId.toLowerCase())
-            || !previous.depositRequired.eq(dto.depositRequired ?? 0)
+            || (dto.depositRequired !== undefined && !previous.depositRequired.eq(dto.depositRequired))
             || existing.type !== PaymentTransactionType.COLLECTION
             || existing.method !== method
             || (dto.initialPayment && !existing.amount.eq(dto.initialPayment.amount))
@@ -219,7 +226,22 @@ export class BookingsService {
       const now = new Date();
       await assertBookable(tx, tenantId, slot, now);
       const totalAmount = await this.pricing.quote(tx, tenantId, laneId, slot.startsAt, slot.endsAt);
-      const depositRequired = new Prisma.Decimal(dto.depositRequired ?? 0);
+      let depositRequired = new Prisma.Decimal(dto.depositRequired ?? 0);
+      if (!assisted && dto.depositRequired === undefined) {
+        const settings = await tx.paymentSettings.findUnique({
+          where: { tenantId },
+          select: { advancePaymentEnabled: true, advanceType: true, advanceValue: true },
+        });
+        if (settings?.advancePaymentEnabled && settings.advanceValue.gt(0) && totalAmount.gt(0)) {
+          const rawAdvance = settings.advanceType === 'FIXED'
+            ? settings.advanceValue
+            : totalAmount.mul(settings.advanceValue).div(100);
+          depositRequired = Prisma.Decimal.min(
+            totalAmount,
+            rawAdvance.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+          );
+        }
+      }
       if (depositRequired.gt(totalAmount)) {
         throw new BadRequestException('The deposit cannot exceed the quoted total');
       }
@@ -233,7 +255,7 @@ export class BookingsService {
           tenantId,
           customerId: customer.id,
           creatorId: userId,
-          headcount: dto.headcount,
+          headcount,
           leadOwnerId,
           leadSource,
           slotId: slot.id,

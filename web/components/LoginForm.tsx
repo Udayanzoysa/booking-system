@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Principal } from '../lib/session';
 import { hasDashboardAccess } from '../lib/dashboard-access';
 
 export default function LoginForm({ destination, serviceUnavailable, initialTenantSlug }: { destination: string; serviceUnavailable: boolean; initialTenantSlug?: string }) {
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(serviceUnavailable ? 'The booking service is unavailable. Try signing in again shortly.' : '');
   const tenantSlug = initialTenantSlug ?? process.env.NEXT_PUBLIC_CUSTOMER_TENANT_SLUG?.trim() ?? '';
@@ -46,7 +47,14 @@ export default function LoginForm({ destination, serviceUnavailable, initialTena
       <form onSubmit={submit} aria-busy={pending}>
         <label>Arena slug<input name="tenantSlug" defaultValue={tenantSlug} required autoComplete="organization" maxLength={100} placeholder="Your arena" /></label>
         <label>Email address<input name="email" type="email" required autoComplete="username" maxLength={254} /></label>
-        <label>Password<input name="password" type="password" required autoComplete="current-password" maxLength={128} /></label>
+        <label>Password
+          <span className="pw-input-wrap">
+            <input name="password" type={showPassword ? 'text' : 'password'} required autoComplete="current-password" maxLength={128} />
+            <button type="button" className="pw-eye-btn" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((value) => !value)}>
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </span>
+        </label>
         {error && <p className="staff-login-error" role="alert">{error}</p>}
         <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}<ArrowRight size={17} /></button>
       </form>

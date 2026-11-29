@@ -6,7 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { hasShiftCoverage, RosterService } from '../roster/roster.service';
 import { blockingBookingAt } from './availability';
 import { lanePriceCalculator } from './lane-pricing.service';
-import { CreateLaneDto, CreateSlotDto, ReplaceLanePricingDto, UpdateLaneDto } from './lanes.dto';
+import { CreateLaneDto, CreateSlotDto, GenerateScheduleDto, ReplaceLanePricingDto, UpdateLaneDto } from './lanes.dto';
+import { buildScheduleWindows, isWeekendDay } from './slot-schedule';
 import { readTimeRange, TimeRangeDto } from './time-range.dto';
 
 type CalendarStatus = 'AVAILABLE' | 'UNPRICED' | 'MAINTENANCE' | 'HELD' | 'PAID' | 'RESERVED';
@@ -196,6 +197,76 @@ export class LanesService {
     });
     this.events.changed(tenantId);
     return slot;
+  }
+
+  async generateSchedule(tenantId: string, laneId: string, dto: GenerateScheduleDto) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockLanes(tx, tenantId, [laneId]);
+      const lane = await tx.lane.findFirst({
+        where: { tenantId, id: laneId, isActive: true, branch: { isActive: true } },
+        select: { id: true, branch: { select: { timeZone: true } } },
+      });
+      if (!lane) throw new NotFoundException('Active lane not found');
+
+      const timeZone = lane.branch.timeZone;
+      const now = Date.now();
+      const windows = buildScheduleWindows(dto.startDate, dto.days, timeZone, now);
+      if (!windows.length) return { created: 0, skipped: 0 };
+
+      const rangeStart = windows[0].startsAt;
+      const rangeEnd = windows[windows.length - 1].endsAt;
+
+      if (dto.replaceUnbookedWeekendNight) {
+        const candidates = await tx.slotSchedule.findMany({
+          where: {
+            tenantId,
+            laneId,
+            isBookingRange: false,
+            kind: SlotKind.BOOKABLE,
+            startsAt: { gt: new Date(now), lt: rangeEnd },
+            endsAt: { gt: rangeStart },
+            bookings: { none: {} },
+            rescheduledFrom: { none: {} },
+            rescheduledTo: { none: {} },
+          },
+          select: { id: true, startsAt: true, endsAt: true },
+        });
+        const localParts = new Intl.DateTimeFormat('sv-SE', {
+          timeZone, dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
+        });
+        const staleIds = candidates.filter((slot) => {
+          const [day, time] = localParts.format(slot.startsAt).split(' ');
+          const hour = Number(time.slice(0, 2));
+          const durationMs = slot.endsAt.getTime() - slot.startsAt.getTime();
+          return isWeekendDay(day) && hour >= 17 && durationMs !== 2 * 3_600_000;
+        }).map((slot) => slot.id);
+        if (staleIds.length) {
+          await tx.slotSchedule.deleteMany({ where: { tenantId, id: { in: staleIds } } });
+        }
+      }
+
+      const existing = await tx.slotSchedule.findMany({
+        where: {
+          tenantId,
+          laneId,
+          isBookingRange: false,
+          startsAt: { lt: rangeEnd },
+          endsAt: { gt: rangeStart },
+        },
+        select: { startsAt: true, endsAt: true, kind: true },
+      });
+
+      const toCreate = windows.filter((w) => !existing.some((e) => overlaps(w, e)));
+      if (toCreate.length) {
+        await tx.slotSchedule.createMany({
+          data: toCreate.map((w) => ({ tenantId, laneId, kind: SlotKind.BOOKABLE, startsAt: w.startsAt, endsAt: w.endsAt })),
+          skipDuplicates: true,
+        });
+      }
+      return { created: toCreate.length, skipped: windows.length - toCreate.length };
+    });
+    this.events.changed(tenantId);
+    return result;
   }
 
   async removeSlot(tenantId: string, laneId: string, slotId: string) {

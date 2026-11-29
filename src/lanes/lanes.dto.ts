@@ -1,7 +1,7 @@
 import { DayOfWeek, LaneType, PricingTier, SlotKind } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsString, IsUUID,
+  ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID,
   Matches, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { TimeRangeDto } from './time-range.dto';
@@ -35,6 +35,22 @@ export class CreateSlotDto extends TimeRangeDto {
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsEnum(SlotKind)
   kind?: SlotKind;
+}
+
+export class GenerateScheduleDto {
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/u, { message: 'startDate must use YYYY-MM-DD format' })
+  startDate!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  days!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  replaceUnbookedWeekendNight?: boolean;
 }
 
 class LaneRateDto {

@@ -1,5 +1,5 @@
 import { LeadSource } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -21,6 +21,7 @@ import {
 } from 'class-validator';
 import { ManualPaymentDto } from '../payments/payments.dto';
 import { EXPLICIT_OFFSET } from '../lanes/time-range.dto';
+import { E164_PHONE, normalizePhone } from '../tenants/phone';
 
 export class CreateBookingDto {
   @ValidateIf((dto: CreateBookingDto) => dto.slotId !== undefined || dto.slotIds === undefined)
@@ -34,10 +35,16 @@ export class CreateBookingDto {
   @IsUUID('all', { each: true })
   slotIds?: string[];
 
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(2147483647)
-  headcount!: number;
+  headcount?: number;
+
+  @Transform(({ value }: { value: unknown }) => normalizePhone(value))
+  @IsOptional()
+  @Matches(E164_PHONE, { message: 'contactPhone must be a valid phone number' })
+  contactPhone?: string;
 
   @IsOptional()
   @IsEnum(LeadSource)

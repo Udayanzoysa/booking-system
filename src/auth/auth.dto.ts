@@ -12,6 +12,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { E164_PHONE, normalizePhone } from '../tenants/phone';
 
 const demoAccounts = ['admin', 'nimal', 'kamal'] as const;
 export type DemoAccount = typeof demoAccounts[number];
@@ -65,14 +66,26 @@ export class CreateStaffDto extends EmailDto {
   displayName!: string;
 }
 
-export class RegisterDto extends CreateStaffDto {
+export class RegisterDto extends EmailDto {
+  @IsString()
+  @Length(8, 128)
+  password!: string;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @Length(1, 120)
+  displayName!: string;
+
   @IsString()
   @Length(1, 100)
   tenantSlug!: string;
 
+  @Transform(({ value }: { value: unknown }) => normalizePhone(value))
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsString()
-  @Matches(/^\+?[0-9][0-9 ()-]{5,23}$/)
+  @Matches(E164_PHONE, { message: 'Enter a valid mobile number (e.g. 0771234567 or +94771234567)' })
   phone?: string;
 }
 

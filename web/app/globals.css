@@ -143,3 +143,17 @@ button:disabled{cursor:not-allowed;opacity:.57}
 @media(max-width:940px){.bank-review-header{padding:17px}.bank-review-list>li{align-items:flex-start;padding:16px;gap:14px;flex-direction:column}.bank-review-actions{width:100%;display:flex;align-items:center;justify-content:space-between}.bank-review-actions>div{justify-content:flex-start}}
 @media(max-width:540px){.bank-review-header{align-items:flex-start;flex-direction:column;gap:12px}.bank-review-tools{width:100%;justify-content:flex-end}.bank-review-tools label{margin-right:auto}.bank-review-actions{align-items:flex-start;flex-direction:column;gap:8px}.bank-review-dialog form{padding:18px}}
 
+.lang-switch{display:inline-flex;align-items:center;border:1px solid #d7e2ec;border-radius:999px;background:#f4f8fb;padding:2px;gap:2px;flex:none}
+.lang-switch button{border:0;background:transparent;color:#4a607a;font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;line-height:1.2}
+.lang-switch button[aria-pressed=true]{background:#0f172a;color:#fff}
+.lang-switch.is-dark{border-color:#44513f;background:#1a2018}
+.lang-switch.is-dark button{color:#cbd5c3}
+.lang-switch.is-dark button[aria-pressed=true]{background:#c1fa43;color:#10130f}
+.pw-input-wrap{position:relative;display:flex;align-items:center}
+.pw-input-wrap input{width:100%;padding-right:38px}
+.pw-eye-btn{position:absolute;right:6px;display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;color:#5f738a;border-radius:6px;padding:0}
+.pw-eye-btn:hover{background:#eef4f9;color:#182840}
+.bk-hold-warning{display:flex;align-items:flex-start;gap:9px;margin:0 0 14px;padding:12px 14px;border-radius:9px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13px;line-height:1.5;font-weight:600}
+.bk-hold-warning svg{flex:none;margin-top:2px;color:#ea580c}
+
+
