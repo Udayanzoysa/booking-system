@@ -8,8 +8,9 @@ import './operations.css';
 import './invoices.css';
 
 export const metadata: Metadata = {
-  title: 'Techwing Arena | Indoor Cricket Bookings',
-  description: 'Booking calendar and venue operations for indoor cricket.',
+  metadataBase: new URL('https://strikzclub.techwing.cloud'),
+  title: 'Strikz Club Homagama | 24-Hour Indoor Soft Ball Cricket Turf',
+  description: 'Book Full Turf 24/7 for indoor soft ball cricket in Pitipana, Homagama near NSBM Green University. හෝමාගම පිටිපන පැය 24 ගෘහස්ථ සොෆ්ට් බෝල් ක්‍රිකට් ක්‍රීඩාංගණය.',
   icons: { icon: '/icon.svg', shortcut: '/icon.svg', apple: '/icon.svg' },
 };
 

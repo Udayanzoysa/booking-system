@@ -396,7 +396,71 @@
 .club-site .clubBrand strong { font: italic 800 32px/.9 var(--display); letter-spacing: -.04em; }
 .club-site .clubBrand strong span { color: var(--lime); }
 .club-site .clubHeaderTools { display: inline-flex; align-items: center; gap: 10px; }
-.club-site .sport-soon-badge { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 999px; background: #c1fa43; color: #10130f; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.club-site .sportCard.is-coming-soon { cursor: default; opacity: .92; }
-.club-site .sportCard.is-coming-soon .cardArrow { color: #cbd5c3; border-color: #ffffff4d; font-size: 13px; width: auto; padding: 0 12px; border-radius: 999px; height: 34px; }
-@media (max-width: 760px) { .club-site { --header-height: 64px; } .club-site .clubHeaderBrand strong { font-size: clamp(22px, 6vw, 30px); } }
+.club-site .sportCard .sportDetails {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.club-site .sportCard .sportDetails > .sport-soon-badge {
+  display: inline-block;
+  margin-bottom: 2px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: #10130f;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.club-site .sportCard.is-coming-soon { cursor: default; opacity: .94; }
+.club-site .sportCard.is-coming-soon .cardArrow {
+  color: #d7e2cc;
+  border-color: #ffffff52;
+  font-size: 16px;
+}
+.club-site .sportCard.is-coming-soon:hover .cardArrow {
+  transform: none;
+  background: transparent;
+  color: #d7e2cc;
+}
+
+/* Sinhala typography scaling & line-height safeguards so tall Sinhala glyphs never collide */
+:root[data-lang="si"] .club-site .hero h1 {
+  font-family: "Noto Sans Sinhala", "Nirmala UI", "Iskoola Pota", "DM Sans Variable", sans-serif;
+  font-style: normal;
+  font-size: clamp(36px, 4.4vw, 68px);
+  line-height: 1.24;
+  letter-spacing: 0;
+}
+:root[data-lang="si"] .club-site .displayTitle {
+  font-family: "Noto Sans Sinhala", "Nirmala UI", "Iskoola Pota", "DM Sans Variable", sans-serif;
+  font-style: normal;
+  font-size: clamp(28px, 3.4vw, 52px);
+  line-height: 1.26;
+  letter-spacing: 0;
+}
+:root[data-lang="si"] .club-site .sportCard .sportDetails strong {
+  font-family: "Noto Sans Sinhala", "Nirmala UI", "Iskoola Pota", "DM Sans Variable", sans-serif;
+  font-style: normal;
+  font-size: clamp(22px, 2.3vw, 34px);
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-lang="si"] .club-site .sportCard .sportDetails > span:not(.sport-soon-badge) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+:root[data-lang="si"] .club-site .faqList summary {
+  font-size: clamp(15px, 1.15vw, 19px);
+  line-height: 1.45;
+}
+@media (max-width: 760px) {
+  .club-site { --header-height: 64px; }
+  .club-site .clubHeaderBrand strong { font-size: clamp(22px, 6vw, 30px); }
+  :root[data-lang="si"] .club-site .hero h1 { font-size: clamp(32px, 8vw, 44px); }
+  :root[data-lang="si"] .club-site .sportCard .sportDetails strong { font-size: clamp(20px, 5.5vw, 28px); }
+}

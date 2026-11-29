@@ -182,6 +182,9 @@ function ClubContent() {
     [t('faqQ2'), t('faqA2')],
     [t('faqQ3'), t('faqA3')],
     [t('faqQ4'), t('faqA4')],
+    [t('faqQ5'), t('faqA5')],
+    [t('faqQ6'), t('faqA6')],
+    [t('faqQ7'), t('faqA7')],
   ];
 
   useEffect(() => {
@@ -211,7 +214,7 @@ function ClubContent() {
               <strong>{sport.name}</strong>
               <span>{sport.description}</span>
             </span>
-            <span className="cardArrow" aria-hidden="true">{t('comingSoon')}</span>
+            <span className="cardArrow" aria-hidden="true">◷</span>
           </div>
         ) : (
           <Link className="sportCard" key={sport.value} href={'/book?sport=' + sport.value}
