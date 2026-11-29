@@ -1,9 +1,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowRight, Building2, CheckCircle2, Clock3, CreditCard, Download, FileUp, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, CheckCircle2, Clock3, CreditCard, Download, FileUp, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { api, apiOrigin, json } from '../../lib/api';
+import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from '../../lib/booking-invoice-pdf';
 import { useLanguage } from '../../lib/i18n';
 import { formatBookingMoney, type Booking } from '../BookingDialog';
 
@@ -16,9 +17,9 @@ type Slip = {
   id: string; bookingId: string; amount: string; currency: string; reference?: string | null;
   fileName: string; mimeType: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote?: string | null; createdAt: string;
 };
-type Props = { booking: Booking; token: string; timeZone: string; contactPhone?: string; onClose: () => void; onChanged: () => void };
+type Props = { booking: Booking; token: string; timeZone: string; contactPhone?: string; customerName?: string; customerPhone?: string | null; onClose: () => void; onChanged: () => void };
 
-export function CustomerCheckout({ booking: initialBooking, token, timeZone, contactPhone = '070 126 1966', onClose, onChanged }: Props) {
+export function CustomerCheckout({ booking: initialBooking, token, timeZone, contactPhone = '070 126 1966', customerName, customerPhone, onClose, onChanged }: Props) {
   const { t } = useLanguage();
   const phoneDigits = contactPhone.replace(/[^\d+]/g, '');
   const contactHref = 'tel:' + (phoneDigits.startsWith('0') ? '+94' + phoneDigits.slice(1) : phoneDigits);
@@ -43,10 +44,16 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   const active = (booking.status === 'CONFIRMED' || booking.status === 'HELD' && Boolean(booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) > now))
     && (!booking.slot || Date.parse(booking.slot.startsAt) > now);
   const bank = options.data?.bankTransfer;
+  const latestSlip = slips.data?.[0];
   const pendingSlip = slips.data?.some((slip) => slip.status === 'PENDING');
   const fullyPaid = balance <= 0;
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close(); }, []);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(timer); }, []);
+  useEffect(() => {
+    if (options.data && !options.data.payhere.enabled && options.data.bankTransfer.enabled) {
+      setMethod('bank');
+    }
+  }, [options.data?.payhere.enabled, options.data?.bankTransfer.enabled]);
   useEffect(() => { if (bookingQuery.data && (bookingQuery.data.amountPaid !== initialBooking.amountPaid || bookingQuery.data.status !== initialBooking.status)) onChanged(); }, [bookingQuery.data?.amountPaid, bookingQuery.data?.status]);
   useEffect(() => {
     setAmount((hasAdvanceChoice ? minimumPayment : balance).toFixed(2));
@@ -119,6 +126,22 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
       {booking.status === 'HELD' && booking.holdExpiresAt && <div className="cp-checkout-hold"><Clock3 size={17}/><span>Slot held until {new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}. Payment must be verified before the hold expires.</span></div>}
       {(error || options.error || slips.error || bookingQuery.error) && <p className="cp-error" role="alert">{error || options.error?.message || slips.error?.message || bookingQuery.error?.message}</p>}
       {notice && <p className="cp-checkout-success" role="status"><CheckCircle2 size={18}/>{notice}</p>}
+      {(fullyPaid || Number(booking.amountPaid) > 0 || Boolean(pendingSlip)) && (
+        <div className="cp-checkout-summary" style={{ flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+          <div>
+            <strong>{fullyPaid ? 'Paid Invoice Ready' : Number(booking.amountPaid) > 0 ? 'Advance Payment Invoice (Balance Due)' : 'Booking Receipt & Transfer Invoice'}</strong>
+            <span>{t('whatsappHint')} ({contactPhone})</span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', width: '100%' }}>
+            <button type="button" className="cp-secondary" onClick={() => downloadBookingInvoicePdf({
+              booking, timeZone, contactPhone, customerName, customerPhone, slipStatus: latestSlip?.status, slipAmount: latestSlip?.amount, slipReference: latestSlip?.reference,
+            })}><Download size={15}/> {t('downloadPdfInvoice')}</button>
+            <button type="button" className="cp-primary" onClick={() => sendBookingPdfToWhatsApp({
+              booking, timeZone, contactPhone, customerName, customerPhone, slipStatus: latestSlip?.status, slipAmount: latestSlip?.amount, slipReference: latestSlip?.reference,
+            })}><MessageCircle size={15}/> {t('sendPdfWhatsApp')} ({contactPhone})</button>
+          </div>
+        </div>
+      )}
       {fullyPaid ? <div className="cp-checkout-paid"><CheckCircle2 size={30}/><h3>Payment complete</h3><p>Your booking balance is settled.</p></div> : !active ? <p className="cp-error"><AlertCircle size={17}/>This booking is no longer open for payment. Contact the club if you already transferred funds.</p> : <>
         {hasAdvanceChoice && (
           <div className="cp-payment-tabs" role="group" aria-label={t('paymentAmountChoice')}>

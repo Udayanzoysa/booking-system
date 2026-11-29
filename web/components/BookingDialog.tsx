@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Clock3, CreditCard, FileText, Plus, Wallet, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Clock3, CreditCard, Download, FileText, MessageCircle, Plus, Wallet, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { CalendarLane, CalendarSlot } from "./Calendar";
 import { api } from "../lib/api";
 import { bookingRangeSummary, bookingSlotsByIds } from "../lib/booking-range";
+import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from "../lib/booking-invoice-pdf";
 import { useLanguage } from "../lib/i18n";
 
 type LeadSource = "WHATSAPP" | "PHONE" | "WALK_IN" | "WEB";
@@ -80,6 +81,9 @@ export type BookingDialogProps = {
   walletBalance?: string;
   initialHeadcount?: number;
   needsPhone?: boolean;
+  advancePayment?: { enabled: boolean; type: "PERCENT" | "FIXED"; value: string };
+  clubPhone?: string;
+  customerPhoneNumber?: string | null;
   actions: BookingActions;
   onClose: () => void;
   token?: string | null;
@@ -195,7 +199,8 @@ export default BookingDialog;
 
 function BookingDialogContent({
   mode, slots, lanes, timezone, currency, staff, permissions, customers = [], leadOwners = [],
-  currentUser, walletBalance, needsPhone = false, actions, onClose, demo = false, token, onViewInvoice, onCheckout,
+  currentUser, walletBalance, needsPhone = false, advancePayment, clubPhone = "070 126 1966", customerPhoneNumber,
+  actions, onClose, demo = false, token, onViewInvoice, onCheckout,
 }: BookingDialogProps) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -345,9 +350,15 @@ function BookingDialogContent({
     } else if (amount > 0 && payment === "wallet") {
       payload.initialWalletPaymentKey = keyFor({ operation: "create-wallet", ...payload });
     }
+    const advanceAmount = !staff && advancePayment?.enabled && Number(advancePayment.value) > 0 && amount > 0
+      ? Math.min(amount, advancePayment.type === "FIXED" ? Number(advancePayment.value) : Math.round(amount * Number(advancePayment.value)) / 100)
+      : amount;
+    const isAdvanceConfig = Boolean(!staff && advancePayment?.enabled && advanceAmount > 0 && advanceAmount < amount);
+
     await perform(async () => {
       let result = await actions.create(payload);
-      setBooking(mergeBooking(result, result, selectedSlot));
+      const merged = mergeBooking(result, result, selectedSlot);
+      setBooking(merged);
       if (attachTransfer && slipFile) {
         const paid = payment === "deposit" ? paymentAmount : selectedSlot.price!;
         changePanel("collect");
@@ -359,6 +370,10 @@ function BookingDialogContent({
         setBooking(mergeBooking(result, result, selectedSlot));
         setSlipFile(null);
       }
+      if (!staff && amount > 0 && onCheckout) {
+        onCheckout(merged);
+        return;
+      }
       changePanel("detail");
       if (attachTransfer && slipDecision === "PENDING") {
         setNotice("Booking created. Transfer slip is awaiting staff review.");
@@ -368,6 +383,7 @@ function BookingDialogContent({
         setNotice("Booking confirmed.");
       }
     });
+    void isAdvanceConfig;
   }
 
   function selectSlip(file: File | undefined) {
@@ -461,12 +477,17 @@ function BookingDialogContent({
     });
   }
 
+  const advanceAmount = !staff && advancePayment?.enabled && Number(advancePayment.value) > 0 && amount > 0
+    ? Math.min(amount, advancePayment.type === "FIXED" ? Number(advancePayment.value) : Math.round(amount * Number(advancePayment.value)) / 100)
+    : amount;
+  const hasAdvanceConfigured = Boolean(!staff && advancePayment?.enabled && advanceAmount > 0 && advanceAmount < amount);
+
   const dialogTitles = {
-    new: staff ? "Quick booking" : "Book Full Turf",
+    new: staff ? "Quick booking" : t("confirmBookingModalTitle"),
     detail: "Booking details",
     reschedule: "Reschedule booking",
     cancel: "Cancel booking",
-    collect: staff ? "Record payment" : "Pay from your wallet",
+    collect: staff ? "Record payment" : "Payment",
     refund: "Record refund",
   };
   const currentLane = lanes.find(({ id }) => id === booking?.slot?.laneId);
@@ -522,11 +543,11 @@ function BookingDialogContent({
             {!staff && needsPhone && <Field label={t("mobileNumber")}>
               <input required type="tel" maxLength={24} value={contactPhoneInput} placeholder={t("mobilePlaceholder")} onChange={(event) => setContactPhoneInput(event.target.value)} />
             </Field>}
-            {selectedSlot && amount > 0 && <Field label="Payment">
+            {staff && selectedSlot && amount > 0 && <Field label="Payment">
               <select value={payment} onChange={(event) => setPayment(event.target.value as typeof payment)}>
                 <option value="hold" disabled={!canCreateHold}>Unpaid hold</option>
-                {staff && <><option value="full" disabled={!canRecordPayment}>Full payment</option><option value="deposit" disabled={!canRecordPayment}>Deposit</option></>}
-                {!staff && <option value="wallet" disabled={wallet < amount}>Wallet payment</option>}
+                <option value="full" disabled={!canRecordPayment}>Full payment</option>
+                <option value="deposit" disabled={!canRecordPayment}>Deposit</option>
               </select>
             </Field>}
             {selectedSlot && amount > 0 && staff && payment === "deposit" &&
@@ -537,7 +558,15 @@ function BookingDialogContent({
           {selectedSlot && amount > 0 && staff && (payment === "full" || payment === "deposit") && transferAttachment}
           {selectedSlot && <div className="bk-quote">
             <div><span>Booking total</span><strong>{formatBookingMoney(amount, currency)}</strong></div>
-            {!staff && walletBalance !== undefined && <div><span>Wallet balance</span><strong>{formatBookingMoney(walletBalance, currency)}</strong></div>}
+            {!staff && amount > 0 && (
+              <div>
+                <span>{hasAdvanceConfigured ? t("advanceDueLabel") : t("fullPaymentRequired")}</span>
+                <strong>{formatBookingMoney(hasAdvanceConfigured ? advanceAmount : amount, currency)}</strong>
+              </div>
+            )}
+            {!staff && hasAdvanceConfigured && (
+              <p>{t("advancePaymentConfigured")} · {formatBookingMoney(Math.max(0, amount - advanceAmount), currency)} due later.</p>
+            )}
             {staff && selectedSlot.staffed === false && <p><AlertCircle size={15} /> This slot has no roster coverage.</p>}
           </div>}
           {selectedSlot && amount > 0 && staff && (payment === "full" || payment === "deposit") &&
@@ -549,7 +578,7 @@ function BookingDialogContent({
           {staff && currentUser && <span>Created by {currentUser.name}</span>}
           <button type="button" className="bk-secondary" onClick={dismiss} disabled={processing}>Cancel</button>
           <button type="submit" className="bk-primary" disabled={!selectedSlot || !canManage || processing}>
-            {processing ? "Saving…" : (staff ? "Create booking" : "Reserve session")}
+            {processing ? "Saving…" : (staff ? "Create booking" : t("proceedToPayment"))}
           </button>
         </footer>
       </form>}
@@ -586,10 +615,16 @@ function BookingDialogContent({
           <button type="button" className="bk-secondary" onClick={dismiss}>Close</button>
           {invoiceId && onViewInvoice && <button type="button" className="bk-secondary" onClick={() => onViewInvoice(invoiceId)}><FileText size={15} /> View invoice</button>}
           {active && canManage && <button type="button" className="bk-secondary" onClick={() => changePanel("reschedule")}>Reschedule</button>}
+          {!staff && <button type="button" className="bk-secondary" onClick={() => downloadBookingInvoicePdf({
+            booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
+          })}><Download size={15} /> {t("downloadPdfInvoice")}</button>}
+          {!staff && <button type="button" className="bk-secondary" onClick={() => sendBookingPdfToWhatsApp({
+            booking, timeZone: bookingTimeZone, contactPhone: clubPhone, customerName: currentUser?.name ?? booking.customerName, customerPhone: customerPhoneNumber,
+          })}><MessageCircle size={15} /> {t("sendPdfWhatsApp")}</button>}
           {!staff && active && balanceDue > 0 && onCheckout &&
             <button type="button" className="bk-primary" onClick={() => onCheckout(booking)}><CreditCard size={15} /> {t("confirmBooking")}</button>}
-          {active && balanceDue > 0 && (staff ? canRecordPayment : wallet >= balanceDue) &&
-            <button type="button" className="bk-primary" onClick={() => changePanel("collect")}>{staff ? "Record payment" : "Pay with wallet"}</button>}
+          {staff && active && balanceDue > 0 && canRecordPayment &&
+            <button type="button" className="bk-primary" onClick={() => changePanel("collect")}>Record payment</button>}
           {staff && canRefund && refundableAmount > 0 && <button type="button" className="bk-primary" onClick={() => changePanel("refund")}>Record refund</button>}
         </footer>
       </div>}

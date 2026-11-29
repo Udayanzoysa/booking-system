@@ -1,13 +1,14 @@
 'use client';
 
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Eye, EyeOff, LogOut, Phone, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Download, Eye, EyeOff, LogOut, MessageCircle, Phone, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 import { api, ApiError, apiOrigin, json } from '../../lib/api';
 import { branchMidnight, civilDay, shiftDay } from '../../lib/dates';
 import { bookingSlotsByIds, contiguousBookingSlots } from '../../lib/booking-range';
+import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from '../../lib/booking-invoice-pdf';
 import { LanguageToggle, useLanguage } from '../../lib/i18n';
 import { BookingDialog, bookingState, formatBookingMoney, type Booking, type BookingActions, type BookingDialogMode } from '../BookingDialog';
 import type { CalendarLane, CalendarSlot } from '../Calendar';
@@ -96,6 +97,11 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   const principal = useQuery({ queryKey: ['customer', token, 'principal'], queryFn: ({ signal }) => api<Principal>('/auth/me', token, { signal }), enabled: Boolean(token), refetchInterval: 30_000 });
   const profile = useQuery({ queryKey: ['customer', token, 'profile'], queryFn: ({ signal }) => api<Customer>('/customers/me', token, { signal }), enabled: Boolean(principal.data) });
   const signedIn = Boolean(token && principal.data && profile.data);
+  const paymentOptions = useQuery({
+    queryKey: ['customer', token, 'payment-options'],
+    queryFn: ({ signal }) => api<{ payhere: { enabled: boolean; sandbox: true }; bankTransfer: { enabled: boolean }; advancePayment?: { enabled: boolean; type: 'PERCENT' | 'FIXED'; value: string } }>('/payments/options', token, { signal }),
+    enabled: signedIn,
+  });
   const arena = useQuery({ queryKey: ['public-customer', customerTenant, 'arena'], queryFn: ({ signal }) => api<PublicArena>('/public/tenants/' + encodeURIComponent(customerTenant), null, { signal }), enabled: Boolean(customerTenant), refetchInterval: 30_000 });
   const branches = (arena.data?.branches ?? []).filter(item => !customerBranch || item.id === customerBranch);
   const branch = branches.find(item => item.id === selectedBranch) ?? branches[0];
@@ -226,7 +232,7 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     <header className="cp-header"><Link href="/" className="cp-wordmark" aria-label="Strikz Club home"><i aria-hidden="true"><b/><b/><b/></i>STRIKZ <span>CLUB</span></Link><nav aria-label="Booking navigation"><LanguageToggle className="is-dark"/><Link href="/"><ArrowLeft size={15}/> {t('backToClub')}</Link>{session ? <button type="button" disabled={authPending} onClick={() => void clearSession()}><LogOut size={15}/> {t('signOut')}</button> : <button type="button" className="cp-player-sign-in" onClick={() => setAuthOpen(true)}>{t('playerSignIn')} <ArrowRight size={15}/></button>}</nav></header>
     <main className="cp-main"><div className="cp-page-top"><div className="cp-heading"><p className="cp-eyebrow">{t('eyebrowArena')}</p><h1>{t('bookHeading1')}<em>{t('bookHeading2')}</em></h1><p>{t('bookSubheading')}</p></div><div className="cp-workspace-tabs" role="group" aria-label="Booking pages"><button type="button" className={tab === 'slots' ? 'active' : ''} onClick={() => setTab('slots')}>{t('tabBookSession')}</button><button type="button" className={tab === 'bookings' ? 'active' : ''} onClick={myBookings}>{t('tabMyBookings')}</button></div></div>
       {!customerTenant ? <section className="cp-state-card"><Phone size={25}/><h2>{t('arrangeTitle')}</h2><p>{t('arrangeDesc')}</p><a href={contactHref} className="cp-primary">{contactPhone}</a></section> : <>
-        {signedIn && <div className="cp-account-bar"><span><Check size={16}/> {profile.data?.name}</span><div className="cp-account-actions">{profile.data?.googleLinked ? <span className="cp-google-connected"><Check size={14}/>{t('googleConnected')}</span> : <button className="cp-google-connect" type="button" onClick={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}>{t('connectGoogle')}</button>}<span><Wallet size={16}/> {t('wallet')} {formatBookingMoney(profile.data?.walletBalance ?? '0', currency)}</span></div></div>}
+        {signedIn && <div className="cp-account-bar"><span><Check size={16}/> {profile.data?.name}</span><div className="cp-account-actions">{profile.data?.googleLinked ? <span className="cp-google-connected"><Check size={14}/>{t('googleConnected')}</span> : <button className="cp-google-connect" type="button" onClick={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}>{t('connectGoogle')}</button>}</div></div>}
         {googleNotice && <p className="cp-google-success" role="status"><Check size={15}/>{googleNotice}</p>}
         {futsal && <p className="cp-sport-note">{t('futsalComingSoon')} <a href={contactHref}>{contactPhone}</a>.</p>}
         {paymentReturn && <div className="cp-payment-return" role="status"><Clock3 size={18}/><span>{paymentReturn}</span><button type="button" onClick={() => setPaymentReturn('')}>Dismiss</button></div>}
@@ -238,7 +244,7 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
           <div className="cp-booking-list-heading"><h2>{showHistory ? t('allYourBookings') : t('currentUpcoming')}</h2><button type="button" className="cp-text-link" onClick={() => setShowHistory(!showHistory)}>{showHistory ? t('showUpcoming') : t('includeHistory')}</button></div>
           {reservations.isPending && <p role="status">{t('loadingBookings')}</p>}
           {!reservations.isPending && !visibleBookings.length && <div className="cp-state-card"><CalendarDays size={26}/><h2>{showHistory ? t('noBookingsYet') : t('noUpcoming')}</h2><p>Choose an available Full Turf session on the calendar.</p><button className="cp-primary" onClick={() => setTab('slots')}>{t('findSession')}<ArrowRight size={16}/></button></div>}
-          {visibleBookings.map(booking => <PlayerBookingCard key={booking.id} booking={booking} now={now} timeZone={timeZone} onOpen={() => void openBooking(booking.id)} onPay={() => setCheckout(booking)}/>)}
+          {visibleBookings.map(booking => <PlayerBookingCard key={booking.id} booking={booking} now={now} timeZone={timeZone} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onOpen={() => void openBooking(booking.id)} onPay={() => setCheckout(booking)}/>)}
           {reservations.hasNextPage && <button className="cp-secondary" disabled={reservations.isFetchingNextPage} onClick={() => void reservations.fetchNextPage()}>{reservations.isFetchingNextPage ? 'Loading…' : 'Load more bookings'}</button>}
         </section>}
       </>}
@@ -246,16 +252,17 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     {authOpen && !signedIn && <PortalModal title="Player account" onClose={() => { if (!authPending) { setAuthOpen(false); setPendingSlotIds(null); } }}>{authContent}</PortalModal>}
     {googleLinkOpen && signedIn && <PortalModal title="Connect your Google account" onClose={() => { if (!authPending) setGoogleLinkOpen(false); }}><div className="cp-google-link-panel"><p>Connect Google so you can sign in to your player account without entering a password next time.</p><GoogleSignIn tenantSlug={customerTenant} mode="link" disabled={authPending} onPendingChange={setAuthPending} onSuccess={(result) => { setGoogleLinkOpen(false); acceptSession(result); setGoogleNotice('Google connected. You can now use Continue with Google to sign in.'); }}/></div></PortalModal>}
     {inquiry && <PortalModal title="Arrange this session with the club" onClose={() => setInquiry(null)}><div className="cp-inquiry"><span className="cp-inquiry-badge">{t('callClubStatus')}</span><h3>Full Turf · {t('indoorGround')}</h3><p>{dateFormat(inquiry.startsAt, timeZone)} · {timeFormat(inquiry.startsAt, timeZone)}–{timeFormat(inquiry.endsAt, timeZone)}</p>{inquiry.price && <strong>{formatBookingMoney(inquiry.price, currency)}</strong>}<p>This session has a tentative or deposit reservation. The club can confirm availability and help arrange your booking.</p><a href={contactHref} className="cp-primary"><Phone size={18}/>{t('callClub')} {contactPhone}</a></div></PortalModal>}
-    {selection && signedIn && <BookingDialog mode={selection} slots={dialogSlots} lanes={lanes} timezone={timeZone} currency={currency} staff={false} permissions={permissions} currentUser={{ id: principal.data!.userId, name: profile.data!.name }} walletBalance={profile.data?.walletBalance} needsPhone={!profile.data?.phone} actions={actions} token={token} onViewInvoice={setInvoiceId} onCheckout={booking => { setSelection(null); setCheckout(booking); }} onClose={() => setSelection(null)}/>}
-    {checkout && signedIn && token && <CustomerCheckout key={checkout.id} booking={checkout} token={token} timeZone={timeZone} contactPhone={contactPhone} onClose={() => { setCheckout(null); refresh(); }} onChanged={refresh}/>}
+    {selection && signedIn && <BookingDialog mode={selection} slots={dialogSlots} lanes={lanes} timezone={timeZone} currency={currency} staff={false} permissions={permissions} currentUser={{ id: principal.data!.userId, name: profile.data!.name }} needsPhone={!profile.data?.phone} advancePayment={paymentOptions.data?.advancePayment} clubPhone={contactPhone} customerPhoneNumber={profile.data?.phone} actions={actions} token={token} onViewInvoice={setInvoiceId} onCheckout={booking => { setSelection(null); setCheckout(booking); }} onClose={() => setSelection(null)}/>}
+    {checkout && signedIn && token && <CustomerCheckout key={checkout.id} booking={checkout} token={token} timeZone={timeZone} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onClose={() => { setCheckout(null); refresh(); }} onChanged={refresh}/>}
     {invoiceId && <InvoiceDialog invoiceId={invoiceId} token={token} permissions={[]} onClose={() => setInvoiceId(null)} onChanged={refresh}/>}
   </div>;
 }
-function PlayerBookingCard({ booking, timeZone, now, onOpen, onPay }: { booking: PlayerBooking; timeZone: string; now: number; onOpen: () => void; onPay: () => void }) {
+function PlayerBookingCard({ booking, timeZone, now, contactPhone, customerName, customerPhone, onOpen, onPay }: { booking: PlayerBooking; timeZone: string; now: number; contactPhone: string; customerName?: string; customerPhone?: string | null; onOpen: () => void; onPay: () => void }) {
   const { t } = useLanguage();
   const zone = booking.slot?.timeZone ?? timeZone;
   const active = Boolean(booking.slot && Date.parse(booking.slot.startsAt) > now && (booking.status === 'CONFIRMED' || booking.status === 'HELD' && booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) > now));
   const slip = booking.latestBankTransferSlip;
+  const pdfInput = { booking, timeZone: zone, contactPhone, customerName, customerPhone, slipStatus: slip?.status, slipAmount: slip?.amount };
   return <article className="cp-player-booking"><header><div><span className="cp-eyebrow">{t('indoorGround').toUpperCase()}</span><h3>{booking.slot?.laneName ?? 'Full Turf'}</h3><p>{booking.slot ? dateFormat(booking.slot.startsAt, zone) + ' · ' + timeFormat(booking.slot.startsAt, zone) + '–' + timeFormat(booking.slot.endsAt, zone) : '#' + booking.id.slice(0,8).toUpperCase()}</p></div><span className={'cp-booking-status ' + bookingState(booking).tone}>{bookingState(booking).label}</span></header>
     <dl className="cp-booking-balances"><div><dt>{t('totalLabel')}</dt><dd>{formatBookingMoney(booking.totalAmount, booking.currency)}</dd></div><div><dt>{t('paidLabel')}</dt><dd>{formatBookingMoney(booking.amountPaid, booking.currency)}</dd></div><div><dt>{t('balanceDueLabel')}</dt><dd>{formatBookingMoney(booking.balanceDue, booking.currency)}</dd></div></dl>
     {booking.status === 'HELD' && active && (!slip || slip.status !== 'PENDING') && (
@@ -263,7 +270,7 @@ function PlayerBookingCard({ booking, timeZone, now, onOpen, onPay }: { booking:
     )}
     {booking.status === 'HELD' && booking.holdExpiresAt && <p className="cp-booking-hold"><Clock3 size={14}/>{Date.parse(booking.holdExpiresAt) > now ? `${t('holdExpiresAt')} ` : `${t('holdExpired')} `}{dateFormat(booking.holdExpiresAt, zone)} · {timeFormat(booking.holdExpiresAt, zone)}</p>}
     <div className="cp-player-slip"><span>{t('transferSlipLabel')}: <strong>{slip ? slip.status === 'PENDING' ? t('slipPending') : slip.status === 'APPROVED' ? t('slipApproved') : t('slipRejected') : t('slipNotSubmitted')}</strong></span>{slip?.reviewNote && <p>{t('staffNote')}: {slip.reviewNote}</p>}</div>
-    <footer><button type="button" className="cp-secondary" onClick={onOpen}>{t('viewBooking')}</button>{active && Number(booking.balanceDue) > 0 && <button type="button" className="cp-primary" onClick={onPay}>{t('confirmBooking')}<ArrowRight size={15}/></button>}</footer>
+    <footer><button type="button" className="cp-secondary" onClick={onOpen}>{t('viewBooking')}</button><button type="button" className="cp-secondary" onClick={() => downloadBookingInvoicePdf(pdfInput)}><Download size={14}/>{t('downloadPdfInvoice')}</button><button type="button" className="cp-secondary" onClick={() => sendBookingPdfToWhatsApp(pdfInput)}><MessageCircle size={14}/>{t('sendPdfWhatsApp')}</button>{active && Number(booking.balanceDue) > 0 && <button type="button" className="cp-primary" onClick={onPay}>{t('confirmBooking')}<ArrowRight size={15}/></button>}</footer>
   </article>;
 }
 function PortalModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

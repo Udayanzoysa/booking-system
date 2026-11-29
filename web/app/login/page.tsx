@@ -6,7 +6,7 @@ import { readSession } from '../../lib/server-auth';
 import './login.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Staff sign in | Techwing Arena', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Admin & Staff sign in | Strikz Club Homagama', robots: { index: false, follow: false } };
 
 function safeDestination(value?: string): string {
   if (value === '/book' || value === '/dashboard') return value;
