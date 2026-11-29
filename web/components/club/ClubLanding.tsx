@@ -173,7 +173,7 @@ function ClubContent() {
   const content = useRef<HTMLDivElement>(null);
 
   const sports = [
-    { name: t('cricketTitle'), value: 'cricket', image: 'cricket', description: t('cricketDesc'), comingSoon: false },
+    { name: t('cricketTitle'), value: 'cricket', image: 'softball-cricket', description: t('cricketDesc'), comingSoon: false },
     { name: t('futsalTitle'), value: 'futsal', image: 'futsal', description: t('futsalDesc'), comingSoon: true },
   ];
 

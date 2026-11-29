@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     locale: 'en_LK',
     alternateLocale: ['si_LK'],
     siteName: 'Strikz Club Homagama',
-    images: [{ url: '/strikz/images/cricket.webp', width: 1264, height: 848, alt: 'Strikz Club indoor soft ball cricket bat and tennis ball on turf' }],
+    images: [{ url: '/strikz/images/softball-cricket.webp', width: 1024, height: 764, alt: 'Strikz Club indoor soft ball cricket bat and tennis ball on turf' }],
   },
 };
 
