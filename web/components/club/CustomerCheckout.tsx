@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Building2, CheckCircle2, Clock3, CreditCard, Download, FileUp, MessageCircle, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { api, apiOrigin, json } from '../../lib/api';
+import { formatDateTime12h, formatTime12h } from '../../lib/dates';
 import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from '../../lib/booking-invoice-pdf';
 import { useLanguage } from '../../lib/i18n';
 import { formatBookingMoney, type Booking } from '../BookingDialog';
@@ -144,7 +145,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, gro
   return <dialog ref={dialog} className="cp-checkout" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
     <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{!fullyPaid && (booking.status === 'CONFIRMED' || Number(booking.amountPaid) > 0) ? t('payBalance') : t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
     <div className="cp-checkout-content">
-      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName || groundFallback || t('indoorGround')}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div>{fullyPaid ? <div><span>{t('paidLabel')}</span><strong>{formatBookingMoney(booking.amountPaid, booking.currency)}</strong><small>Paid in full</small></div> : <div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div>}</section>
+      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName || groundFallback || t('indoorGround')}</strong><span>{booking.slot ? formatDateTime12h(booking.slot.startsAt, booking.slot.timeZone ?? timeZone) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div>{fullyPaid ? <div><span>{t('paidLabel')}</span><strong>{formatBookingMoney(booking.amountPaid, booking.currency)}</strong><small>Paid in full</small></div> : <div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div>}</section>
       {pendingSlipObj && (
         <section className="cp-slip-review-banner" role="status">
           <Clock3 size={28}/>
@@ -160,7 +161,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, gro
           <span className="cp-slip-status pending" style={{ fontSize: '12px', padding: '7px 11px', whiteSpace: 'nowrap' }}>{t('slipPending')}</span>
         </section>
       )}
-      {Boolean(slips.data?.length) && <section className="cp-slip-history" style={{ borderTop: 0, paddingTop: 0 }}><h3>Transfer slip history</h3>{slips.data!.map((slip) => <article key={slip.id}><div className="cp-slip-history-title"><strong>{formatBookingMoney(slip.amount, slip.currency)}</strong><span className={'cp-slip-status ' + slip.status.toLowerCase()}>{slip.status === 'PENDING' ? t('slipPending') : slip.status === 'APPROVED' ? t('slipApproved') : t('slipRejected')}</span></div><p>{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(slip.createdAt))}{slip.reference && ' · ' + slip.reference}</p><button type="button" onClick={() => { void download(slip); }}><Download size={14}/>{slip.fileName}</button>{slip.reviewNote && <p className="cp-review-note">{t('staffNote')}: {slip.reviewNote}</p>}</article>)}</section>}
+      {Boolean(slips.data?.length) && <section className="cp-slip-history" style={{ borderTop: 0, paddingTop: 0 }}><h3>Transfer slip history</h3>{slips.data!.map((slip) => <article key={slip.id}><div className="cp-slip-history-title"><strong>{formatBookingMoney(slip.amount, slip.currency)}</strong><span className={'cp-slip-status ' + slip.status.toLowerCase()}>{slip.status === 'PENDING' ? t('slipPending') : slip.status === 'APPROVED' ? t('slipApproved') : t('slipRejected')}</span></div><p>{formatDateTime12h(slip.createdAt, timeZone)}{slip.reference && ' · ' + slip.reference}</p><button type="button" onClick={() => { void download(slip); }}><Download size={14}/>{slip.fileName}</button>{slip.reviewNote && <p className="cp-review-note">{t('staffNote')}: {slip.reviewNote}</p>}</article>)}</section>}
       {!pendingSlip && booking.status === 'HELD' && booking.holdExpiresAt && (
         <div className="cp-checkout-hold" role="alert">
           <AlertCircle size={20}/>
@@ -168,7 +169,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, gro
             <strong>{t('checkoutHoldTitle')}</strong>
             <p>
               {t('checkoutHoldDescPrefix')}{' '}
-              <b>{new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}</b>{' '}
+              <b>{new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short' }).format(new Date(booking.holdExpiresAt))}, {formatTime12h(booking.holdExpiresAt, timeZone)}</b>{' '}
               {t('checkoutHoldDescSuffix')}
             </p>
             {Number(booking.amountPaid) <= 0 && (

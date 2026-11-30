@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, Download, Eye, EyeOff, KeyRound, ReceiptText, ShieldCheck, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, apiOrigin, json } from '../../lib/api';
+import { formatDateTime12h } from '../../lib/dates';
 import { useLanguage } from '../../lib/i18n';
 import { formatBookingMoney } from '../BookingDialog';
 
@@ -156,8 +157,7 @@ export function CustomerProfilePanel({
     }
   }
 
-  const formatStamp = (value: string, zone = timeZone) =>
-    new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value));
+  const formatStamp = (value: string, zone = timeZone) => formatDateTime12h(value, zone);
 
   const txList = history.data?.transactions ?? [];
   const slipList = history.data?.slips ?? [];

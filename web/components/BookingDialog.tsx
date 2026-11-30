@@ -7,6 +7,7 @@ import type { CalendarLane, CalendarSlot } from "./Calendar";
 import { api, apiOrigin } from "../lib/api";
 import { bookingRangeSummary, bookingSlotsByIds } from "../lib/booking-range";
 import { downloadBookingInvoicePdf, sendBookingPdfToWhatsApp } from "../lib/booking-invoice-pdf";
+import { formatTime12h } from "../lib/dates";
 import { useLanguage } from "../lib/i18n";
 
 type LeadSource = "WHATSAPP" | "PHONE" | "WALK_IN" | "WEB";
@@ -112,7 +113,8 @@ export function formatBookingDate(value: string, timezone: string) {
   }).format(new Date(value));
 }
 
-export function formatBookingTime(value: string, timezone: string) {
+export function formatBookingTime(value: string, timezone: string, hour12 = false) {
+  if (hour12) return formatTime12h(value, timezone);
   return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
@@ -150,11 +152,12 @@ function validAmount(amount: string, maximum: number, inclusive = true) {
     (inclusive ? parsed <= maximum : parsed < maximum);
 }
 
-function SlotPicker({ available, lanes, current, timezone, onChange }: {
+function SlotPicker({ available, lanes, current, timezone, hour12 = false, onChange }: {
   available: CalendarSlot[];
   lanes: CalendarLane[];
   current?: CalendarSlot;
   timezone: string;
+  hour12?: boolean;
   onChange: (id: string) => void;
 }) {
   return <>
@@ -170,7 +173,7 @@ function SlotPicker({ available, lanes, current, timezone, onChange }: {
         {!current && <option value="">{available.length ? "Select a session" : "No available time slots"}</option>}
         {available.filter((slot) => lanes.length === 1 || slot.laneId === current?.laneId)
           .map((slot) => <option key={slot.id} value={slot.id}>
-            {formatBookingDate(slot.startsAt, timezone)} · {formatBookingTime(slot.startsAt, timezone)}–{formatBookingTime(slot.endsAt, timezone)}
+            {formatBookingDate(slot.startsAt, timezone)} · {formatBookingTime(slot.startsAt, timezone, hour12)}–{formatBookingTime(slot.endsAt, timezone, hour12)}
           </option>)}
       </select>
     </Field>
@@ -524,8 +527,8 @@ function BookingDialogContent({
           <div className="bk-grid">
             {fixedSlotIds ? <>
               <div className="bk-ground-label"><span>Indoor ground</span><strong>{lanes.find(lane => lane.id === selectedSlot?.laneId)?.name ?? "Indoor ground"}</strong></div>
-              <div className="bk-ground-label"><span>Your session</span><strong>{selectedSlot ? formatBookingTime(selectedSlot.startsAt, timezone) + "–" + formatBookingTime(selectedSlot.endsAt, timezone) : "Session unavailable"}</strong>{selectedSlot && <span>{formatBookingDate(selectedSlot.startsAt, timezone)} · {(Date.parse(selectedSlot.endsAt) - Date.parse(selectedSlot.startsAt)) / 60_000} minutes</span>}</div>
-            </> : <SlotPicker available={bookableSlots} lanes={lanes} current={selectedSlot} timezone={timezone} onChange={setSlotId} />}
+              <div className="bk-ground-label"><span>Your session</span><strong>{selectedSlot ? formatBookingTime(selectedSlot.startsAt, timezone, !staff) + "–" + formatBookingTime(selectedSlot.endsAt, timezone, !staff) : "Session unavailable"}</strong>{selectedSlot && <span>{formatBookingDate(selectedSlot.startsAt, timezone)} · {(Date.parse(selectedSlot.endsAt) - Date.parse(selectedSlot.startsAt)) / 60_000} minutes</span>}</div>
+            </> : <SlotPicker available={bookableSlots} lanes={lanes} current={selectedSlot} timezone={timezone} hour12={!staff} onChange={setSlotId} />}
             {staff && <>
               <Field label="Customer">
                 <select required value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
@@ -602,7 +605,7 @@ function BookingDialogContent({
             {booking.slot && <>
               <div><dt>Indoor ground</dt><dd>{booking.slot.laneName ?? currentLane?.name ?? "Indoor ground"}</dd></div>
               <div><dt>Date</dt><dd>{formatBookingDate(booking.slot.startsAt, bookingTimeZone)}</dd></div>
-              <div><dt>Time</dt><dd>{formatBookingTime(booking.slot.startsAt, bookingTimeZone)}–{formatBookingTime(booking.slot.endsAt, bookingTimeZone)}</dd></div>
+              <div><dt>Time</dt><dd>{formatBookingTime(booking.slot.startsAt, bookingTimeZone, !staff)}–{formatBookingTime(booking.slot.endsAt, bookingTimeZone, !staff)}</dd></div>
             </>}
             {staff && <>
               {booking.customerName && <div><dt>Customer</dt><dd>{booking.customerName}</dd></div>}
@@ -618,7 +621,7 @@ function BookingDialogContent({
             {refundableAmount > 0 && <div><dt>Refundable</dt><dd>{formatBookingMoney(refundableAmount, currencyCode)}</dd></div>}
             {booking.cancellationFee != null && <div><dt>Cancellation fee</dt><dd>{formatBookingMoney(booking.cancellationFee, currencyCode)}</dd></div>}
           </dl>
-          {active && booking.holdExpiresAt && <p className="bk-copy"><Clock3 size={16} /> Hold expires at {formatBookingTime(booking.holdExpiresAt, timezone)}.</p>}
+          {active && booking.holdExpiresAt && <p className="bk-copy"><Clock3 size={16} /> Hold expires at {formatBookingTime(booking.holdExpiresAt, timezone, !staff)}.</p>}
           {staff && unstaffed && <p className="bk-copy"><AlertCircle size={16} /> This slot has no roster coverage.</p>}
           {Boolean(bookingSlips.data?.length) && (
             <div style={{ marginTop: "14px", borderTop: "1px solid #e2e8f0", paddingTop: "12px" }}>
@@ -633,7 +636,7 @@ function BookingDialogContent({
                       </span>
                     </div>
                     <span style={{ color: "#64748b", fontSize: "11px" }}>
-                      {formatBookingDate(item.createdAt, bookingTimeZone)} · {formatBookingTime(item.createdAt, bookingTimeZone)}{item.reference ? ` · Ref: ${item.reference}` : ""}
+                      {formatBookingDate(item.createdAt, bookingTimeZone)} · {formatBookingTime(item.createdAt, bookingTimeZone, !staff)}{item.reference ? ` · Ref: ${item.reference}` : ""}
                     </span>
                     {item.reviewNote && <span style={{ color: "#475569", fontSize: "11px" }}>Note: {item.reviewNote}</span>}
                     <button type="button" className="bk-text-action" style={{ justifySelf: "start" }} onClick={() => {
@@ -670,7 +673,7 @@ function BookingDialogContent({
       {panel !== "new" && panel !== "detail" && booking && <form onSubmit={submitExisting}>
         <div className="bk-body">
           {panel === "reschedule" && <>
-            <div className="bk-grid"><SlotPicker available={bookableSlots} lanes={lanes} current={selectedSlot} timezone={timezone} onChange={setSlotId} /></div>
+            <div className="bk-grid"><SlotPicker available={bookableSlots} lanes={lanes} current={selectedSlot} timezone={timezone} hour12={!staff} onChange={setSlotId} /></div>
             {selectedSlot && <div className="bk-quote">
               <div><span>New total</span><strong>{formatBookingMoney(amount, currencyCode)}</strong></div>
               <div><span>Price difference</span><strong>{formatBookingMoney(amount - Number(booking.totalAmount), currencyCode)}</strong></div>

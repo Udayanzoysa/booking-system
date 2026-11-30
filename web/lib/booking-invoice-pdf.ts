@@ -36,11 +36,11 @@ function formatDateEn(value: string, timeZone: string): string {
 }
 
 function formatTimeEn(value: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone,
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
-    hourCycle: 'h23',
+    hour12: true,
   }).format(new Date(value));
 }
 
@@ -76,12 +76,7 @@ export function buildBookingInvoicePdfBlob(input: CustomerInvoicePdfInput): Blob
 
   const sessionDate = booking.slot ? formatDateEn(booking.slot.startsAt, zone) : '-';
   const sessionTime = booking.slot ? `${formatTimeEn(booking.slot.startsAt, zone)} - ${formatTimeEn(booking.slot.endsAt, zone)}` : '-';
-  const issuedAt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone,
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    hourCycle: 'h23',
-  }).format(new Date());
+  const issuedAt = `${formatDateEn(new Date().toISOString(), zone)}, ${formatTimeEn(new Date().toISOString(), zone)}`;
 
   const commands: string[] = [];
   const textLine = (font: 'F1' | 'F2', size: number, x: number, y: number, text: string, rgb = '0.09 0.13 0.10') => {

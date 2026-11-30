@@ -229,6 +229,10 @@ const strings = {
     verifiedPaymentsLabel: 'Payments',
     transferSlipsHistoryLabel: 'Bank transfer slips',
     noPaymentHistory: 'No payments or transfer slips recorded yet.',
+    multiHourSelect: 'Multi-hour range',
+    multiHourActiveHint: 'Tap an end time to select all hours between',
+    dragHandleHint: 'Drag, hold & slide, or use Multi-hour range',
+    selectedRangeLabel: 'Selected',
   },
   si: {
     langLabel: 'භාෂාව',
@@ -446,6 +450,10 @@ const strings = {
     verifiedPaymentsLabel: 'ගෙවීම්',
     transferSlipsHistoryLabel: 'බැංකු රිසිට්පත්',
     noPaymentHistory: 'තවම ගෙවීම් හෝ රිසිට්පත් වාර්තා වී නොමැත.',
+    multiHourSelect: 'පැය කිහිපයක් තෝරන්න',
+    multiHourActiveHint: 'අවසන් වේලාව මත තට්ටු කර අතරමැදි පැය සියල්ල තෝරන්න',
+    dragHandleHint: 'ඇදගෙන යන්න, ඔබාගෙන සිටින්න, හෝ පැය කිහිපයක් තෝරන්න',
+    selectedRangeLabel: 'තෝරාගත්',
   },
 } as const;
 

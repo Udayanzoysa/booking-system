@@ -36,7 +36,7 @@ export function CustomerCalendarSkeleton() {
       </div>
       <div className="cp-calendar-skeleton-body" aria-hidden="true">
         <div className="cp-calendar-skeleton-hours">
-          {['07:00', '09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'].map((label) => (
+          {['7 AM', '9 AM', '11 AM', '1 PM', '3 PM', '5 PM', '7 PM', '9 PM'].map((label) => (
             <span key={label}>{label}</span>
           ))}
         </div>

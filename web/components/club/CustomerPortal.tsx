@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { io } from 'socket.io-client';
 import { api, ApiError, apiOrigin, json } from '../../lib/api';
-import { branchMidnight, civilDay, shiftDay } from '../../lib/dates';
+import { branchMidnight, civilDay, formatTime12h, shiftDay } from '../../lib/dates';
 import { bookingSlotsByIds, contiguousBookingSlots } from '../../lib/booking-range';
 import { LanguageToggle, useLanguage } from '../../lib/i18n';
 import { BookingDialog, bookingState, formatBookingMoney, type Booking, type BookingActions, type BookingDialogMode } from '../BookingDialog';
@@ -34,7 +34,7 @@ type PublicArena = { name: string; currency: string; contactPhone: string; branc
 type Availability = { branchId: string; timeZone: string; currency: string; lanes: CalendarLane[]; slots: CalendarSlot[] };
 type PlayerBooking = Booking & { latestBankTransferSlip?: { id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote?: string | null; amount: string; createdAt: string } | null };
 type BookingPage = { bookings: PlayerBooking[]; nextCursor: string | null };
-const timeFormat = (value: string, timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+const timeFormat = (value: string, timeZone: string) => formatTime12h(value, timeZone);
 const dateFormat = (value: string, timeZone: string) => new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'medium' }).format(new Date(value));
 function phoneLink(phone: string) {
   const digits = phone.replace(/[^\d+]/g, '');

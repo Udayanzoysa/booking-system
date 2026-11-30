@@ -30,3 +30,40 @@ export function branchMidnight(day: string, timeZone: string): string {
   }
   return new Date(current).toISOString();
 }
+
+/** Formats an instant in 12-hour AM/PM clock time for customer-facing views. */
+export function formatTime12h(value: string | Date, timeZone: string, compact = false): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (compact) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).formatToParts(date);
+    const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
+    const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+    const dayPeriod = (parts.find((p) => p.type === 'dayPeriod')?.value ?? '').toUpperCase();
+    return minute === '00' ? `${hour} ${dayPeriod}` : `${hour}:${minute} ${dayPeriod}`;
+  }
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+}
+
+/** Formats a 0-23 hour integer as a compact 12-hour AM/PM rail label. */
+export function formatHourLabel12h(hour24: number): string {
+  const h = ((hour24 % 24) + 24) % 24;
+  return `${h % 12 || 12} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+/** Formats date + 12-hour AM/PM time consistently for customer summaries and slips. */
+export function formatDateTime12h(value: string | Date, timeZone: string): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  const datePart = new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'medium' }).format(date);
+  return `${datePart}, ${formatTime12h(date, timeZone)}`;
+}
+

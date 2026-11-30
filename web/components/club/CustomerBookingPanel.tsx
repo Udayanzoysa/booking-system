@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, CalendarDays, Clock3, MapPin, Phone, ShieldCheck } from 'lucide-react';
-import { civilDay } from '../../lib/dates';
+import { civilDay, formatTime12h } from '../../lib/dates';
 import { bookingRangeSummary } from '../../lib/booking-range';
 import { useLanguage } from '../../lib/i18n';
 import type { CalendarLane, CalendarSlot } from '../Calendar';
@@ -34,9 +34,7 @@ type Props = {
   onEndSlotChange: (id: string) => void;
   onContinue: (slot: CalendarSlot) => void;
 };
-const clock = (value: string, timeZone: string) => new Intl.DateTimeFormat('en-GB', {
-  timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-}).format(new Date(value));
+const clock = (value: string, timeZone: string) => formatTime12h(value, timeZone);
 
 export function CustomerBookingPanel(props: Props) {
   const { t, lang } = useLanguage();
@@ -62,14 +60,19 @@ export function CustomerBookingPanel(props: Props) {
   const groundName = slotLane?.name ?? (props.lanes.length ? props.lanes.map(item => item.name).join(' · ') : t('indoorGround'));
   const isSkeleton = props.loading && (!props.lanes.length || !props.slots.length);
 
-  return <aside className="cp-booking-panel" aria-labelledby="session-panel-title" aria-busy={props.loading}>
+  const ctaLabel = ownState === 'deposit' ? t('payBalance') : ownState === 'review' ? t('viewSlipStatus') : ownState === 'hold' ? t('confirmBooking') : props.signedIn ? t('reserveSession') : t('continueToBooking');
+
+  return <>
+  <aside className="cp-booking-panel" aria-labelledby="session-panel-title" aria-busy={props.loading}>
     <div className="cp-panel-title"><span className="cp-panel-icon"><CalendarDays size={21}/></span><div><p>{t('yourGameYourTime')}</p><h2 id="session-panel-title">{t('bookYourSession')}</h2></div></div>
     <div className="cp-panel-fields">
-      <label><span><MapPin size={14}/> {t('arenaLabel')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={props.branchId} disabled={!props.branches.length} onChange={event => props.onBranchChange(event.target.value)}>
-        {!props.branches.length && <option value="">—</option>}
-        {props.branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
-      </select>}</label>
-      <label><span><CalendarDays size={14}/> {t('bookingDate')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <input type="date" min={props.today} value={selectedDate} onChange={event => props.onDateChange(event.target.value || props.today)}/>}</label>
+      <div className="cp-panel-field-pair cp-panel-arena-date">
+        <label><span><MapPin size={14}/> {t('arenaLabel')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={props.branchId} disabled={!props.branches.length} onChange={event => props.onBranchChange(event.target.value)}>
+          {!props.branches.length && <option value="">—</option>}
+          {props.branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
+        </select>}</label>
+        <label><span><CalendarDays size={14}/> {t('bookingDate')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <input type="date" min={props.today} value={selectedDate} onChange={event => props.onDateChange(event.target.value || props.today)}/>}</label>
+      </div>
       <div className="cp-panel-field-pair cp-panel-time-pair"><label><span><Clock3 size={14}/> {t('startTime')}</span>{isSkeleton ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={slot?.id ?? ''} onChange={event => props.onSlotChange(event.target.value)} disabled={props.loading || !daySlots.length}>
         {!slot && <option value="">{props.loading ? 'Checking…' : daySlots.length ? t('chooseTime') : '—'}</option>}
         {daySlots.map(item => {
@@ -122,12 +125,28 @@ export function CustomerBookingPanel(props: Props) {
           {inquiry && !isOwnBooking ? (
             <a className="cp-primary cp-reserve-button" href={props.contactHref}>{t('callTheClub')} ({props.contactPhone}) <Phone size={17}/></a>
           ) : (
-            <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !isOwnBooking} onClick={() => { if (slot) props.onContinue(slot); }}>{ownState === 'deposit' ? t('payBalance') : ownState === 'review' ? t('viewSlipStatus') : ownState === 'hold' ? t('confirmBooking') : props.signedIn ? t('reserveSession') : t('continueToBooking')}<ArrowRight size={17}/></button>
+            <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !isOwnBooking} onClick={() => { if (slot) props.onContinue(slot); }}>{ctaLabel}<ArrowRight size={17}/></button>
           )}
         </>
       )}
       <p className="cp-panel-assurance"><ShieldCheck size={14}/>{props.signedIn ? t('assuranceSignedIn') : t('assuranceGuest')}</p>
       <a className="cp-panel-help" href={props.contactHref}><Phone size={14}/> {t('needHelp')} <strong>{props.contactPhone}</strong></a>
     </div>
-  </aside>;
+  </aside>
+  {!isSkeleton && summary && slot && (
+    <div className="cp-mobile-dock" role="region" aria-label="Selected session">
+      <div className="cp-mobile-dock-info">
+        <strong>{clock(summary.startsAt, timeZone)}–{clock(summary.endsAt, timeZone)}</strong>
+        <span>{groundName} · {durationLabel} · <b>{summary.price != null ? formatBookingMoney(summary.price, currency) : '—'}</b></span>
+      </div>
+      {inquiry && !isOwnBooking ? (
+        <a className="cp-primary cp-mobile-dock-btn" href={props.contactHref}>{t('callClub')} <Phone size={15}/></a>
+      ) : (
+        <button className="cp-primary cp-mobile-dock-btn" type="button" disabled={props.loading || !available && !isOwnBooking} onClick={() => props.onContinue(slot)}>
+          {ctaLabel} <ArrowRight size={15}/>
+        </button>
+      )}
+    </div>
+  )}
+  </>;
 }
