@@ -17,13 +17,19 @@ import { CustomerCheckout } from './CustomerCheckout';
 import { GoogleSignIn } from './GoogleSignIn';
 import { CustomerBookingPanel } from './CustomerBookingPanel';
 import { CustomerProfilePanel } from './CustomerProfilePanel';
+import {
+  CustomerAuthSkeleton,
+  CustomerBookingsSkeleton,
+  CustomerCalendarSkeleton,
+  CustomerProfileSkeleton,
+} from './CustomerSkeletons';
 
 type PortalProps = { initialSport?: string; initialNow?: number; tenantSlug: string; branchId?: string };
 type Session = { token: string; name: string; tenantSlug: string };
 type Principal = { userId: string; tenantId: string; permissions: string[]; expiresAt: number; displayName: string; tenantSlug: string };
 type SessionResponse = { session: Session; principal: Principal };
 type Customer = { id: string; name: string; email?: string | null; phone?: string | null; walletBalance: string; userId: string; googleLinked?: boolean; hasPassword?: boolean };
-type Branch = { id: string; code: string; name: string; timeZone: string };
+type Branch = { id: string; code: string; name: string; timeZone: string; lanes?: CalendarLane[] };
 type PublicArena = { name: string; currency: string; contactPhone: string; branches: Branch[] };
 type Availability = { branchId: string; timeZone: string; currency: string; lanes: CalendarLane[]; slots: CalendarSlot[] };
 type PlayerBooking = Booking & { latestBankTransferSlip?: { id: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote?: string | null; amount: string; createdAt: string } | null };
@@ -126,11 +132,15 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   const query = new URLSearchParams({ startsAt: branchMidnight(selectedDate, timeZone), endsAt: branchMidnight(shiftDay(selectedDate, 7), timeZone) });
   const availability = useQuery({ queryKey: ['public-customer', customerTenant, 'availability', branch?.id, selectedDate, timeZone], queryFn: ({ signal }) => api<Availability>('/public/tenants/' + encodeURIComponent(customerTenant) + '/branches/' + branch!.id + '/availability?' + query, null, { signal }), enabled: Boolean(branch), refetchInterval: 30_000 });
   const reservations = useInfiniteQuery({ queryKey: ['customer', token, 'bookings'], initialPageParam: '', queryFn: ({ pageParam, signal }) => api<BookingPage>('/bookings?limit=30' + (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''), token, { signal }), getNextPageParam: page => page.nextCursor ?? undefined, enabled: signedIn, refetchInterval: paymentReturn ? 5_000 : 30_000 });
-  const lanes = availability.data?.lanes ?? [];
+  const lanes = availability.data?.lanes ?? branch?.lanes ?? [];
+  const arenaGroundNames = lanes.map(item => item.name).filter(Boolean);
+  const arenaGroundsSummary = arenaGroundNames.join(' · ');
   const dialogSlots = (availability.data?.slots ?? []).filter(slot => Date.parse(slot.startsAt) > now).map(slot => ({ ...slot, staffed: false }));
   const daySlots = dialogSlots.filter(slot => civilDay(new Date(slot.startsAt), timeZone) === selectedDate).sort((a,b) => a.startsAt.localeCompare(b.startsAt));
   const chosenSlot = chosenSlotId ? dialogSlots.find(slot => slot.id === chosenSlotId)
     : daySlots.find(slot => slot.status === 'AVAILABLE') ?? daySlots.find(slot => ['HELD','RESERVED'].includes(slot.status));
+  const selectedSlotLaneName = chosenSlot ? lanes.find(item => item.id === chosenSlot.laneId)?.name : undefined;
+  const primaryGroundName = selectedSlotLaneName ?? arenaGroundNames[0] ?? '';
   const endSlots = chosenSlot ? contiguousBookingSlots(dialogSlots, chosenSlot.id, timeZone, now) : [];
   const endIndex = chosenEndSlotId ? endSlots.findIndex(slot => slot.id === chosenEndSlotId) : 0;
   const chosenSlots = endIndex < 0 ? [] : endSlots.slice(0, endIndex + 1);
@@ -265,10 +275,11 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
   function rangeSelect(startId: string, endId: string) { setChosenSlotId(startId); setChosenEndSlotId(endId); }
   const dataError = arena.error ?? availability.error ?? (signedIn ? reservations.error : null);
   const accountError = principal.error ?? profile.error;
+  const accountLoading = !sessionReady || (Boolean(token) && !signedIn && !accountError && !expired);
   const authContent = <section className="cp-auth-card" aria-labelledby="customer-auth-title">
     <div className="cp-auth-tabs"><button type="button" className={!signUp ? 'active' : ''} onClick={() => { setSignUp(false); setAuthError(''); }}>{t('signIn')}</button><button type="button" className={signUp ? 'active' : ''} onClick={() => { setSignUp(true); setAuthError(''); }}>{t('createAccount')}</button></div>
-    <h2 id="customer-auth-title">{signUp ? t('joinGame') : t('welcomeBack')}</h2><p className="cp-auth-intro">{t('authIntro')}</p>
-    {!sessionReady || token && !signedIn && !accountError ? <p role="status">Opening your player account…</p> : differentArena || hasProfileError ? <div className="cp-auth-account"><p>Your current customer login is not a player account for this arena. Use a Strikz Club player account to book.</p><button type="button" className="cp-secondary" disabled={authPending} onClick={() => void clearSession()}>Use another account</button></div> : <>
+    <h2 id="customer-auth-title">{signUp ? t('joinGame') : t('welcomeBack')}</h2><p className="cp-auth-intro">{arenaGroundsSummary ? t('authIntro').replace('{ground}', arenaGroundsSummary) : t('authIntroFallback')}</p>
+    {accountLoading || authPending ? <CustomerAuthSkeleton label={authPending ? t('creatingAccount') : 'Opening your player account…'}/> : differentArena || hasProfileError ? <div className="cp-auth-account"><p>Your current customer login is not a player account for this arena. Use a Strikz Club player account to book.</p><button type="button" className="cp-secondary" disabled={authPending} onClick={() => void clearSession()}>Use another account</button></div> : <>
     <GoogleSignIn tenantSlug={customerTenant} disabled={authPending} onPendingChange={setAuthPending} onSuccess={acceptSession}/>
     <div className="cp-auth-divider"><span>or use your email</span></div>
     <form onSubmit={authenticate}>
@@ -295,7 +306,9 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
       <nav aria-label="Booking navigation">
         <LanguageToggle className="is-dark"/>
         <Link href="/"><ArrowLeft size={15}/> {t('backToClub')}</Link>
-        {session ? (
+        {accountLoading ? (
+          <span className="cp-skeleton cp-skeleton-nav-account" role="status" aria-label="Checking player session"/>
+        ) : session ? (
           <div className="cp-profile-menu-wrap" ref={profileMenuRef}>
             <button type="button" className="cp-profile-trigger" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}>
               <UserCircle2 size={17}/>
@@ -335,11 +348,22 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
     </header>
     <main className="cp-main">
       <div className="cp-page-top">
-        <div className="cp-heading"><p className="cp-eyebrow">{t('eyebrowArena')}</p><h1>{t('bookHeading1')}<em>{t('bookHeading2')}</em></h1><p>{t('bookSubheading')}</p></div>
+        <div className="cp-heading">
+          {arena.isPending && !arena.data ? (
+            <p className="cp-eyebrow cp-eyebrow-loading" aria-hidden="true"><span className="cp-skeleton cp-skeleton-eyebrow"/></p>
+          ) : (
+            <p className="cp-eyebrow">
+              {arenaGroundsSummary
+                ? `${arenaGroundsSummary.toUpperCase()} · ${(branch?.name ?? arena.data?.name ?? '').toUpperCase()}`
+                : (branch?.name ?? arena.data?.name ?? t('eyebrowArena')).toUpperCase()}
+            </p>
+          )}
+          <h1>{t('bookHeading1')}<em>{t('bookHeading2')}</em></h1><p>{t('bookSubheading')}</p>
+        </div>
         <div className="cp-workspace-tabs" role="group" aria-label="Booking pages">
           <button type="button" className={tab === 'slots' ? 'active' : ''} onClick={() => setTab('slots')}>{t('tabBookSession')}</button>
           <button type="button" className={tab === 'bookings' ? 'active' : ''} onClick={myBookings}>{t('tabMyBookings')}</button>
-          {signedIn && <button type="button" className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>{t('tabMyProfile')}</button>}
+          {(signedIn || accountLoading && Boolean(token)) && <button type="button" className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>{t('tabMyProfile')}</button>}
         </div>
       </div>
       {!customerTenant ? <section className="cp-state-card"><Phone size={25}/><h2>{t('arrangeTitle')}</h2><p>{t('arrangeDesc')}</p><a href={contactHref} className="cp-primary">{contactPhone}</a></section> : <>
@@ -348,15 +372,17 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
         {paymentReturn && <div className="cp-payment-return" role="status"><Clock3 size={18}/><span>{paymentReturn}</span><button type="button" onClick={() => setPaymentReturn('')}>Dismiss</button></div>}
         {(dataError || actionError) && <div className="cp-error" role="alert"><span>{actionError || dataError?.message}</span><button type="button" onClick={() => { setActionError(''); refresh(); }}>Retry</button></div>}
         {tab === 'slots' ? <div className="cp-booking-layout">
-          <div className="cp-calendar-pane">{arena.isPending || availability.isFetching && !availability.data ? <section className="cp-state-card" role="status"><CalendarDays size={26}/><p>Finding your next session…</p></section> : !branch ? <section className="cp-state-card"><CalendarDays size={26}/><h2>Sessions are being prepared</h2><p>Contact the club to arrange your booking.</p><a href={contactHref} className="cp-primary">Call the club</a></section> : <CustomerCalendar date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} lanes={lanes} slots={availability.data?.slots ?? []} selectedSlotId={chosenSlot?.id} selectedSlotIds={chosenSlots.length ? chosenSlots.map(slot => slot.id) : chosenSlot ? [chosenSlot.id] : []} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={availability.isFetching} onDateChange={changeDate} onRefresh={refresh} onSlotSelect={slot => changeStart(slot.id)} onRangeSelect={rangeSelect}/>}</div>
-          <CustomerBookingPanel branches={branches} branchId={branch?.id ?? ''} date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} slots={availability.data?.slots ?? []} selectedSlot={chosenSlot} selectedSlots={chosenSlots} endSlots={endSlots} selectedEndSlotId={selectedEndSlotId} signedIn={signedIn} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={arena.isPending || availability.isFetching && !availability.data} contactPhone={contactPhone} contactHref={contactHref} onBranchChange={id => { setSelectedBranch(id); setDate(''); changeStart(''); }} onDateChange={changeDate} onSlotChange={changeStart} onEndSlotChange={changeEnd} onContinue={selectSlot}/>
-        </div> : !signedIn ? <section className="cp-state-card"><CalendarDays size={27}/><h2>Your sessions, all in one place</h2><p>Sign in to see payment balances and transfer slip updates.</p><button className="cp-primary" onClick={() => setAuthOpen(true)}>{t('playerSignIn')}<ArrowRight size={16}/></button></section> : tab === 'profile' ? (
-          <CustomerProfilePanel token={token!} profile={profile.data!} timeZone={timeZone} onProfileUpdated={refresh} onOpenGoogleLink={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}/>
+          <div className="cp-calendar-pane">{arena.isPending || availability.isFetching && !availability.data ? <CustomerCalendarSkeleton/> : !branch ? <section className="cp-state-card"><CalendarDays size={26}/><h2>Sessions are being prepared</h2><p>Contact the club to arrange your booking.</p><a href={contactHref} className="cp-primary">Call the club</a></section> : <CustomerCalendar date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} lanes={lanes} slots={availability.data?.slots ?? []} selectedSlotId={chosenSlot?.id} selectedSlotIds={chosenSlots.length ? chosenSlots.map(slot => slot.id) : chosenSlot ? [chosenSlot.id] : []} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={availability.isFetching} onDateChange={changeDate} onRefresh={refresh} onSlotSelect={slot => changeStart(slot.id)} onRangeSelect={rangeSelect}/>}</div>
+          <CustomerBookingPanel branches={branches} branchId={branch?.id ?? ''} lanes={lanes} date={selectedDate} today={today} now={now} timeZone={timeZone} currency={currency} slots={availability.data?.slots ?? []} selectedSlot={chosenSlot} selectedSlots={chosenSlots} endSlots={endSlots} selectedEndSlotId={selectedEndSlotId} signedIn={signedIn} ownSlotIds={ownPendingSlotIds} ownSlotStates={ownSlotStates} loading={arena.isPending || availability.isFetching && !availability.data} contactPhone={contactPhone} contactHref={contactHref} onBranchChange={id => { setSelectedBranch(id); setDate(''); changeStart(''); }} onDateChange={changeDate} onSlotChange={changeStart} onEndSlotChange={changeEnd} onContinue={selectSlot}/>
+        </div> : accountLoading ? (
+          tab === 'profile' ? <CustomerProfileSkeleton/> : <CustomerBookingsSkeleton/>
+        ) : !signedIn ? <section className="cp-state-card"><CalendarDays size={27}/><h2>Your sessions, all in one place</h2><p>Sign in to see payment balances and transfer slip updates.</p><button className="cp-primary" onClick={() => setAuthOpen(true)}>{t('playerSignIn')}<ArrowRight size={16}/></button></section> : tab === 'profile' ? (
+          <CustomerProfilePanel token={token!} profile={profile.data!} timeZone={timeZone} groundFallback={primaryGroundName || t('indoorGround')} onProfileUpdated={refresh} onOpenGoogleLink={() => { setGoogleNotice(''); setGoogleLinkOpen(true); }}/>
         ) : <section className="cp-bookings" aria-label="Your bookings">
           <div className="cp-booking-list-heading"><h2>{showHistory ? t('allYourBookings') : t('currentUpcoming')}</h2><button type="button" className="cp-text-link" onClick={() => setShowHistory(!showHistory)}>{showHistory ? t('showUpcoming') : t('includeHistory')}</button></div>
-          {reservations.isPending && <p role="status">{t('loadingBookings')}</p>}
-          {!reservations.isPending && !visibleBookings.length && <div className="cp-state-card"><CalendarDays size={26}/><h2>{showHistory ? t('noBookingsYet') : t('noUpcoming')}</h2><p>Choose an available Full Turf session on the calendar.</p><button className="cp-primary" onClick={() => setTab('slots')}>{t('findSession')}<ArrowRight size={16}/></button></div>}
-          {visibleBookings.map(booking => <PlayerBookingCard key={booking.id} booking={booking} now={now} timeZone={timeZone} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onOpen={() => void openBooking(booking.id)} onPay={() => setCheckout(booking)}/>)}
+          {reservations.isPending && <CustomerBookingsSkeleton/>}
+          {!reservations.isPending && !visibleBookings.length && <div className="cp-state-card"><CalendarDays size={26}/><h2>{showHistory ? t('noBookingsYet') : t('noUpcoming')}</h2><p>{t('chooseAvailablePrefix')} {arenaGroundsSummary || t('indoorGround')} {t('chooseAvailableSuffix')}</p><button className="cp-primary" onClick={() => setTab('slots')}>{t('findSession')}<ArrowRight size={16}/></button></div>}
+          {visibleBookings.map(booking => <PlayerBookingCard key={booking.id} booking={booking} now={now} timeZone={timeZone} groundFallback={primaryGroundName || t('indoorGround')} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onOpen={() => void openBooking(booking.id)} onPay={() => setCheckout(booking)}/>)}
           {reservations.hasNextPage && <button className="cp-secondary" disabled={reservations.isFetchingNextPage} onClick={() => void reservations.fetchNextPage()}>{reservations.isFetchingNextPage ? 'Loading…' : 'Load more bookings'}</button>}
         </section>}
       </>}
@@ -380,13 +406,13 @@ function CustomerWorkspace({ sport, initialNow, customerTenant, customerBranch }
       </PortalModal>
     )}
     {googleLinkOpen && signedIn && <PortalModal title="Connect your Google account" onClose={() => { if (!authPending) setGoogleLinkOpen(false); }}><div className="cp-google-link-panel"><p>Connect Google so you can sign in to your player account without entering a password next time.</p><GoogleSignIn tenantSlug={customerTenant} mode="link" disabled={authPending} onPendingChange={setAuthPending} onSuccess={(result) => { setGoogleLinkOpen(false); acceptSession(result); setGoogleNotice('Google connected. You can now use Continue with Google to sign in.'); }}/></div></PortalModal>}
-    {inquiry && <PortalModal title="Arrange this session with the club" onClose={() => setInquiry(null)}><div className="cp-inquiry"><span className="cp-inquiry-badge">{t('callClubStatus')}</span><h3>Full Turf · {t('indoorGround')}</h3><p>{dateFormat(inquiry.startsAt, timeZone)} · {timeFormat(inquiry.startsAt, timeZone)}–{timeFormat(inquiry.endsAt, timeZone)}</p>{inquiry.price && <strong>{formatBookingMoney(inquiry.price, currency)}</strong>}<p>This session has a tentative or deposit reservation. The club can confirm availability and help arrange your booking.</p><a href={contactHref} className="cp-primary"><Phone size={18}/>{t('callClub')} {contactPhone}</a></div></PortalModal>}
+    {inquiry && <PortalModal title="Arrange this session with the club" onClose={() => setInquiry(null)}><div className="cp-inquiry"><span className="cp-inquiry-badge">{t('callClubStatus')}</span><h3>{(lanes.find(item => item.id === inquiry.laneId)?.name ?? primaryGroundName) || t('indoorGround')} · {t('indoorGround')}</h3><p>{dateFormat(inquiry.startsAt, timeZone)} · {timeFormat(inquiry.startsAt, timeZone)}–{timeFormat(inquiry.endsAt, timeZone)}</p>{inquiry.price && <strong>{formatBookingMoney(inquiry.price, currency)}</strong>}<p>This session has a tentative or deposit reservation. The club can confirm availability and help arrange your booking.</p><a href={contactHref} className="cp-primary"><Phone size={18}/>{t('callClub')} {contactPhone}</a></div></PortalModal>}
     {selection && signedIn && <BookingDialog mode={selection} slots={dialogSlots} lanes={lanes} timezone={timeZone} currency={currency} staff={false} permissions={permissions} currentUser={{ id: principal.data!.userId, name: profile.data!.name }} needsPhone={!profile.data?.phone} advancePayment={paymentOptions.data?.advancePayment} clubPhone={contactPhone} customerPhoneNumber={profile.data?.phone} actions={actions} token={token} onViewInvoice={setInvoiceId} onCheckout={booking => { setSelection(null); setCheckout(booking); }} onClose={() => setSelection(null)}/>}
-    {checkout && signedIn && token && <CustomerCheckout key={checkout.id} booking={checkout} token={token} timeZone={timeZone} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onClose={() => { setCheckout(null); refresh(); }} onChanged={refresh}/>}
+    {checkout && signedIn && token && <CustomerCheckout key={checkout.id} booking={checkout} token={token} timeZone={timeZone} groundFallback={primaryGroundName || t('indoorGround')} contactPhone={contactPhone} customerName={profile.data?.name} customerPhone={profile.data?.phone} onClose={() => { setCheckout(null); refresh(); }} onChanged={refresh}/>}
     {invoiceId && <InvoiceDialog invoiceId={invoiceId} token={token} permissions={[]} onClose={() => setInvoiceId(null)} onChanged={refresh}/>}
   </div>;
 }
-function PlayerBookingCard({ booking, timeZone, now, onOpen, onPay }: { booking: PlayerBooking; timeZone: string; now: number; contactPhone?: string; customerName?: string; customerPhone?: string | null; onOpen: () => void; onPay: () => void }) {
+function PlayerBookingCard({ booking, timeZone, now, groundFallback, onOpen, onPay }: { booking: PlayerBooking; timeZone: string; now: number; groundFallback?: string; contactPhone?: string; customerName?: string; customerPhone?: string | null; onOpen: () => void; onPay: () => void }) {
   const { t } = useLanguage();
   const zone = booking.slot?.timeZone ?? timeZone;
   const active = Boolean(booking.slot && Date.parse(booking.slot.startsAt) > now && (booking.status === 'CONFIRMED' || booking.status === 'HELD' && booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) > now));
@@ -397,7 +423,7 @@ function PlayerBookingCard({ booking, timeZone, now, onOpen, onPay }: { booking:
   return <article className="cp-player-booking">
     <div className="cp-player-booking-main">
       <div className="cp-player-booking-title">
-        <h3>{booking.slot?.laneName ?? 'Full Turf'}</h3>
+        <h3>{booking.slot?.laneName || groundFallback || t('indoorGround')}</h3>
         <span className={'cp-booking-status ' + state.tone}>{state.label}</span>
         {slip && (
           <span className={'cp-slip-mini ' + slip.status.toLowerCase()}>

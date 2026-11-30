@@ -4,13 +4,14 @@ import { ArrowRight, CalendarDays, Clock3, MapPin, Phone, ShieldCheck } from 'lu
 import { civilDay } from '../../lib/dates';
 import { bookingRangeSummary } from '../../lib/booking-range';
 import { useLanguage } from '../../lib/i18n';
-import type { CalendarSlot } from '../Calendar';
+import type { CalendarLane, CalendarSlot } from '../Calendar';
 import { formatBookingMoney } from '../BookingDialog';
 
-type Branch = { id: string; name: string };
+type Branch = { id: string; name: string; lanes?: CalendarLane[] };
 type Props = {
   branches: Branch[];
   branchId: string;
+  lanes: CalendarLane[];
   date: string;
   today: string;
   timeZone: string;
@@ -57,17 +58,22 @@ export function CustomerBookingPanel(props: Props) {
     ? (lang === 'si' ? `${duration / 60} පැය` : `${duration / 60} ${duration === 60 ? 'hour' : 'hours'}`)
     : (lang === 'si' ? `${duration} මිනිත්තු` : `${duration} minutes`);
 
-  return <aside className="cp-booking-panel" aria-labelledby="session-panel-title">
+  const slotLane = slot ? props.lanes.find(item => item.id === slot.laneId) : undefined;
+  const groundName = slotLane?.name ?? (props.lanes.length ? props.lanes.map(item => item.name).join(' · ') : t('indoorGround'));
+  const isSkeleton = props.loading && (!props.lanes.length || !props.slots.length);
+
+  return <aside className="cp-booking-panel" aria-labelledby="session-panel-title" aria-busy={props.loading}>
     <div className="cp-panel-title"><span className="cp-panel-icon"><CalendarDays size={21}/></span><div><p>{t('yourGameYourTime')}</p><h2 id="session-panel-title">{t('bookYourSession')}</h2></div></div>
     <div className="cp-panel-fields">
-      <label><span><MapPin size={14}/> {t('arenaLabel')}</span><select value={props.branchId} disabled={!props.branches.length} onChange={event => props.onBranchChange(event.target.value)}>
-        {!props.branches.length && <option value="">Loading…</option>}
+      <label><span><MapPin size={14}/> {t('arenaLabel')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={props.branchId} disabled={!props.branches.length} onChange={event => props.onBranchChange(event.target.value)}>
+        {!props.branches.length && <option value="">—</option>}
         {props.branches.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
-      </select></label>
-      <label><span><CalendarDays size={14}/> {t('bookingDate')}</span><input type="date" min={props.today} value={selectedDate} onChange={event => props.onDateChange(event.target.value || props.today)}/></label>
-      <div className="cp-panel-field-pair cp-panel-time-pair"><label><span><Clock3 size={14}/> {t('startTime')}</span><select value={slot?.id ?? ''} onChange={event => props.onSlotChange(event.target.value)} disabled={props.loading || !daySlots.length}>
+      </select>}</label>
+      <label><span><CalendarDays size={14}/> {t('bookingDate')}</span>{isSkeleton && !props.branches.length ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <input type="date" min={props.today} value={selectedDate} onChange={event => props.onDateChange(event.target.value || props.today)}/>}</label>
+      <div className="cp-panel-field-pair cp-panel-time-pair"><label><span><Clock3 size={14}/> {t('startTime')}</span>{isSkeleton ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={slot?.id ?? ''} onChange={event => props.onSlotChange(event.target.value)} disabled={props.loading || !daySlots.length}>
         {!slot && <option value="">{props.loading ? 'Checking…' : daySlots.length ? t('chooseTime') : '—'}</option>}
         {daySlots.map(item => {
+          const itemLane = props.lanes.length > 1 ? props.lanes.find(lane => lane.id === item.laneId)?.name : undefined;
           const itemState = ['HELD', 'RESERVED'].includes(item.status) ? (props.ownSlotStates?.[item.id] ?? (props.ownSlotIds?.includes(item.id) ? 'hold' : undefined)) : undefined;
           const itemSuffix = item.status === 'AVAILABLE' ? ''
             : itemState === 'deposit' ? ` · ${t('payBalanceShort')}`
@@ -77,26 +83,48 @@ export function CustomerBookingPanel(props: Props) {
             : item.status === 'PAID' ? ` · ${t('legendBooked')}`
             : ` · ${t('legendUnavailable')}`;
           return <option key={item.id} value={item.id} disabled={!['AVAILABLE', 'HELD', 'RESERVED'].includes(item.status)}>
-            {clock(item.startsAt, timeZone)}{itemSuffix}
+            {clock(item.startsAt, timeZone)}{itemLane ? ` · ${itemLane}` : ''}{itemSuffix}
           </option>;
         })}
-      </select></label><label><span><Clock3 size={14}/> {t('endTime')}</span><select value={inquiry ? slot?.id ?? '' : props.selectedEndSlotId} onChange={event => props.onEndSlotChange(event.target.value)} disabled={props.loading || !props.endSlots.length || Boolean(inquiry)}>
+      </select>}</label><label><span><Clock3 size={14}/> {t('endTime')}</span>{isSkeleton ? <span className="cp-skeleton cp-skeleton-input" aria-hidden="true"/> : <select value={inquiry ? slot?.id ?? '' : props.selectedEndSlotId} onChange={event => props.onEndSlotChange(event.target.value)} disabled={props.loading || !props.endSlots.length || Boolean(inquiry)}>
         {inquiry && slot ? <option value={slot.id}>{clock(slot.endsAt, timeZone)}</option> : <>
           {!props.selectedEndSlotId && <option value="">{t('chooseTime')}</option>}
           {props.endSlots.map(item => <option key={item.id} value={item.id}>{clock(item.endsAt, timeZone)}</option>)}
         </>}
-      </select></label></div>
+      </select>}</label></div>
       <p className="cp-form-note" style={{ margin: 0 }}>{isWeekend ? t('weekendFixedNote') : t('dragHint')}</p>
     </div>
-    <div className="cp-session-summary" aria-live="polite"><div className="cp-summary-ground"><div><strong>Full Turf</strong><span>{t('indoorGround')} · {summary ? durationLabel : t('chooseTime')}</span></div><span className={'cp-session-tag ' + (inquiry ? 'inquiry' : available ? 'available' : '')}>{ownState === 'deposit' ? t('yourDepositBooked') : ownState === 'review' ? t('yourSlipInReview') : ownState === 'hold' ? t('yourTentativeHold') : inquiry ? t('callToArrange') : available ? t('availableTag') : t('chooseTime')}</span></div>
-      <div className="cp-summary-total"><span>{t('sessionTotal')}</span><strong>{summary?.price != null ? formatBookingMoney(summary.price, currency) : '—'}</strong></div>
-    </div>
+    {isSkeleton ? (
+      <div className="cp-session-summary cp-summary-skeleton" aria-hidden="true">
+        <div className="cp-summary-ground">
+          <div style={{ flex: 1, display: 'grid', gap: 6 }}>
+            <span className="cp-skeleton cp-skeleton-line" style={{ width: '58%', height: 14 }}/>
+            <span className="cp-skeleton cp-skeleton-line" style={{ width: '44%', height: 11 }}/>
+          </div>
+          <span className="cp-skeleton cp-skeleton-pill" style={{ width: 68, height: 22 }}/>
+        </div>
+        <div className="cp-summary-total">
+          <span className="cp-skeleton cp-skeleton-line" style={{ width: 72, height: 12 }}/>
+          <span className="cp-skeleton cp-skeleton-line" style={{ width: 92, height: 24 }}/>
+        </div>
+      </div>
+    ) : (
+      <div className="cp-session-summary" aria-live="polite"><div className="cp-summary-ground"><div><strong>{groundName}</strong><span>{t('indoorGround')} · {summary ? durationLabel : t('chooseTime')}</span></div><span className={'cp-session-tag ' + (inquiry ? 'inquiry' : available ? 'available' : '')}>{ownState === 'deposit' ? t('yourDepositBooked') : ownState === 'review' ? t('yourSlipInReview') : ownState === 'hold' ? t('yourTentativeHold') : inquiry ? t('callToArrange') : available ? t('availableTag') : t('chooseTime')}</span></div>
+        <div className="cp-summary-total"><span>{t('sessionTotal')}</span><strong>{summary?.price != null ? formatBookingMoney(summary.price, currency) : '—'}</strong></div>
+      </div>
+    )}
     <div className="cp-panel-bottom">
-      {ownState === 'deposit' ? <p className="cp-panel-explainer">{t('depositConfirmedHint')}</p> : ownState === 'review' ? <p className="cp-panel-explainer">{t('slipReviewPanelHint')}</p> : ownState === 'hold' ? <p className="cp-panel-explainer">{t('holdWarningBanner')}</p> : inquiry ? <p className="cp-panel-explainer">{t('callToArrange')}</p> : !available && <p className="cp-panel-explainer">{t('dragHint')}</p>}
-      {inquiry && !isOwnBooking ? (
-        <a className="cp-primary cp-reserve-button" href={props.contactHref}>{t('callTheClub')} ({props.contactPhone}) <Phone size={17}/></a>
+      {isSkeleton ? (
+        <span className="cp-skeleton cp-skeleton-btn" aria-hidden="true"/>
       ) : (
-        <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !isOwnBooking} onClick={() => { if (slot) props.onContinue(slot); }}>{ownState === 'deposit' ? t('payBalance') : ownState === 'review' ? t('viewSlipStatus') : ownState === 'hold' ? t('confirmBooking') : props.signedIn ? t('reserveSession') : t('continueToBooking')}<ArrowRight size={17}/></button>
+        <>
+          {ownState === 'deposit' ? <p className="cp-panel-explainer">{t('depositConfirmedHint')}</p> : ownState === 'review' ? <p className="cp-panel-explainer">{t('slipReviewPanelHint')}</p> : ownState === 'hold' ? <p className="cp-panel-explainer">{t('holdWarningBanner')}</p> : inquiry ? <p className="cp-panel-explainer">{t('callToArrange')}</p> : !available && <p className="cp-panel-explainer">{t('dragHint')}</p>}
+          {inquiry && !isOwnBooking ? (
+            <a className="cp-primary cp-reserve-button" href={props.contactHref}>{t('callTheClub')} ({props.contactPhone}) <Phone size={17}/></a>
+          ) : (
+            <button className="cp-primary cp-reserve-button" type="button" disabled={props.loading || !slot || !available && !isOwnBooking} onClick={() => { if (slot) props.onContinue(slot); }}>{ownState === 'deposit' ? t('payBalance') : ownState === 'review' ? t('viewSlipStatus') : ownState === 'hold' ? t('confirmBooking') : props.signedIn ? t('reserveSession') : t('continueToBooking')}<ArrowRight size={17}/></button>
+          )}
+        </>
       )}
       <p className="cp-panel-assurance"><ShieldCheck size={14}/>{props.signedIn ? t('assuranceSignedIn') : t('assuranceGuest')}</p>
       <a className="cp-panel-help" href={props.contactHref}><Phone size={14}/> {t('needHelp')} <strong>{props.contactPhone}</strong></a>

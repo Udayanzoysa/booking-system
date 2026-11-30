@@ -6,7 +6,7 @@ import './club.css';
 
 export const metadata: Metadata = {
   title: 'Strikz Club Homagama | Indoor Soft Ball Cricket Ground Pitipana (Near NSBM)',
-  description: '24-hour indoor soft ball cricket turf in Pitipana, Homagama near NSBM & Kottawa. Book Full Turf online with instant availability, advance payment & fixed weekend night slots. හෝමාගම පිටිපන NSBM අසල ගෘහස්ථ සොෆ්ට් බෝල් ක්‍රිකට් ක්‍රීඩාංගණය.',
+  description: '24-hour indoor soft ball cricket turf in Pitipana, Homagama near NSBM & Kottawa. Book indoor turf online with instant availability, advance payment & fixed weekend night slots. හෝමාගම පිටිපන NSBM අසල ගෘහස්ථ සොෆ්ට් බෝල් ක්‍රිකට් ක්‍රීඩාංගණය.',
   keywords: [
     'indoor cricket homagama',
     'indoor soft ball cricket pitipana',
@@ -81,7 +81,7 @@ const structuredData = [
         name: 'What is the hourly price and weekend night schedule? (පැයක ගාස්තුව සහ සති අන්ත වේලාවන් කෙසේද?)',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Full Turf indoor soft ball cricket starts from LKR 3,000/hour (රු. 3,000 සිට). Open 24 hours: weekdays allow 1-hour+ slots; weekends after 5 PM run in fixed 2-hour blocks (5–7 PM, 7–9 PM, 9–11 PM, 11 PM–1 AM).',
+          text: 'Indoor soft ball cricket starts from LKR 3,000/hour (රු. 3,000 සිට). Open 24 hours: weekdays allow 1-hour+ slots; weekends after 5 PM run in fixed 2-hour blocks (5–7 PM, 7–9 PM, 9–11 PM, 11 PM–1 AM).',
         },
       },
       {
@@ -89,7 +89,7 @@ const structuredData = [
         name: 'Is this a soft ball cricket ground? Can we play with tennis or tape balls?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Yes, Full Turf is built for indoor soft ball cricket (tennis ball and tape ball). Hard leather cricket balls are not permitted.',
+          text: 'Yes, our turf is built for indoor soft ball cricket (tennis ball and tape ball). Hard leather cricket balls are not permitted.',
         },
       },
       {

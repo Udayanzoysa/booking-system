@@ -415,7 +415,7 @@ export default function Calendar({
             <div className="cal-rail-heading"><h2>Daily snapshot</h2><span>{formatDay(date, { month: "short", day: "numeric" })}</span></div>
             <div className="cal-rail-stat">
               <span className="cal-icon cal-icon-blue"><Grid2X2 size={16}/></span>
-              <div><strong>{lanes.length === 1 ? "Full Turf" : lanes.length + " grounds"}</strong><small>{branchName || "Selected branch"}</small></div>
+              <div><strong>{lanes.length === 1 ? (lanes[0]?.name ?? "Indoor ground") : lanes.length + " grounds"}</strong><small>{branchName || "Selected branch"}</small></div>
             </div>
             <div className="cal-rail-stat">
               <span className="cal-icon cal-icon-green"><Check size={16}/></span>

@@ -8,13 +8,13 @@ import '../customer-booking-layout.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
-  title: 'Book Full Turf Online | Strikz Club Homagama (24/7 Soft Ball Cricket)',
-  description: 'Check live slot availability and book Full Turf indoor soft ball cricket online in Pitipana, Homagama near NSBM. පැය 24 පුරා ගෘහස්ථ ක්‍රිකට් වේලාවන් වෙන් කරන්න.',
+  title: 'Book Indoor Turf Online | Strikz Club Homagama (24/7 Soft Ball Cricket)',
+  description: 'Check live slot availability and book indoor soft ball cricket turf online in Pitipana, Homagama near NSBM. පැය 24 පුරා ගෘහස්ථ ක්‍රිකට් වේලාවන් වෙන් කරන්න.',
   keywords: ['book indoor cricket homagama', 'strikz club booking', 'pitipana cricket turf booking', 'nsbm indoor cricket slots'],
   alternates: { canonical: 'https://strikzclub.techwing.cloud/book' },
   robots: { index: true, follow: true },
   openGraph: {
-    title: 'Book Full Turf Online | Strikz Club Homagama',
+    title: 'Book Indoor Turf Online | Strikz Club Homagama',
     description: 'Check live slot availability and reserve your indoor soft ball cricket session online.',
     url: 'https://strikzclub.techwing.cloud/book',
     type: 'website',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Book Full Turf Online | Strikz Club Homagama',
+    title: 'Book Indoor Turf Online | Strikz Club Homagama',
     description: 'Live 24/7 indoor soft ball cricket booking in Pitipana, Homagama.',
     images: ['/strikz/images/softball-cricket.webp'],
   },

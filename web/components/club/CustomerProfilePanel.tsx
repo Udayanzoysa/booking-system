@@ -62,12 +62,14 @@ export function CustomerProfilePanel({
   token,
   profile,
   timeZone,
+  groundFallback,
   onProfileUpdated,
   onOpenGoogleLink,
 }: {
   token: string;
   profile: CustomerProfile;
   timeZone: string;
+  groundFallback?: string;
   onProfileUpdated: () => void;
   onOpenGoogleLink: () => void;
 }) {
@@ -245,7 +247,20 @@ export function CustomerProfilePanel({
             <ReceiptText size={18}/>
             <h3>{t('paymentHistoryTitle')}</h3>
           </header>
-          {history.isPending && <p className="cp-muted" role="status">{t('loadingBookings')}</p>}
+          {history.isPending && (
+            <ul className="cp-history-list" role="status" aria-busy="true" aria-label={t('loadingBookings')}>
+              {[0, 1, 2].map((index) => (
+                <li key={index} aria-hidden="true">
+                  <div style={{ flex: 1, display: 'grid', gap: 6 }}>
+                    <span className="cp-skeleton cp-skeleton-line" style={{ width: '48%', height: 14 }}/>
+                    <span className="cp-skeleton cp-skeleton-line" style={{ width: '68%', height: 12 }}/>
+                    <span className="cp-skeleton cp-skeleton-line" style={{ width: '40%', height: 10 }}/>
+                  </div>
+                  <span className="cp-skeleton cp-skeleton-pill" style={{ width: 62, height: 22 }}/>
+                </li>
+              ))}
+            </ul>
+          )}
           {history.error && <p className="cp-error" role="alert">{history.error.message}</p>}
           {downloadError && <p className="cp-error" role="alert">{downloadError}</p>}
           {!history.isPending && !txList.length && !slipList.length && (
@@ -261,7 +276,7 @@ export function CustomerProfilePanel({
                     <div>
                       <strong>{formatBookingMoney(tx.amount, tx.currency)} · {methodLabels[tx.method] ?? tx.method}</strong>
                       <span>
-                        {tx.laneName ?? 'Full Turf'}
+                        {tx.laneName || groundFallback || t('indoorGround')}
                         {tx.startsAt ? ' · ' + formatStamp(tx.startsAt, tx.timeZone ?? timeZone) : ''}
                       </span>
                       <small>Recorded {formatStamp(tx.processedAt ?? tx.createdAt)} · Booking #{tx.bookingId.slice(0, 8).toUpperCase()}</small>
@@ -284,7 +299,7 @@ export function CustomerProfilePanel({
                     <div>
                       <strong>{formatBookingMoney(slip.amount, slip.currency)}</strong>
                       <span>
-                        {slip.laneName ?? 'Full Turf'}
+                        {slip.laneName || groundFallback || t('indoorGround')}
                         {slip.startsAt ? ' · ' + formatStamp(slip.startsAt) : ''}
                       </span>
                       <small>

@@ -17,9 +17,9 @@ type Slip = {
   id: string; bookingId: string; amount: string; currency: string; reference?: string | null;
   fileName: string; mimeType: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote?: string | null; createdAt: string;
 };
-type Props = { booking: Booking; token: string; timeZone: string; contactPhone?: string; customerName?: string; customerPhone?: string | null; onClose: () => void; onChanged: () => void };
+type Props = { booking: Booking; token: string; timeZone: string; groundFallback?: string; contactPhone?: string; customerName?: string; customerPhone?: string | null; onClose: () => void; onChanged: () => void };
 
-export function CustomerCheckout({ booking: initialBooking, token, timeZone, contactPhone = '070 126 1966', customerName, customerPhone, onClose, onChanged }: Props) {
+export function CustomerCheckout({ booking: initialBooking, token, timeZone, groundFallback, contactPhone = '070 126 1966', customerName, customerPhone, onClose, onChanged }: Props) {
   const { t } = useLanguage();
   const phoneDigits = contactPhone.replace(/[^\d+]/g, '');
   const contactHref = 'tel:' + (phoneDigits.startsWith('0') ? '+94' + phoneDigits.slice(1) : phoneDigits);
@@ -144,7 +144,7 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
   return <dialog ref={dialog} className="cp-checkout" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
     <header className="cp-checkout-header"><div><p className="cp-eyebrow">STRIKZ CLUB · CHECKOUT</p><h2 id={titleId}>{!fullyPaid && (booking.status === 'CONFIRMED' || Number(booking.amountPaid) > 0) ? t('payBalance') : t('checkoutTitle')}</h2></div><button type="button" aria-label="Close checkout" disabled={pending} onClick={onClose}><X size={21}/></button></header>
     <div className="cp-checkout-content">
-      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName ?? 'Full Turf'}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div>{fullyPaid ? <div><span>{t('paidLabel')}</span><strong>{formatBookingMoney(booking.amountPaid, booking.currency)}</strong><small>Paid in full</small></div> : <div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div>}</section>
+      <section className="cp-checkout-summary"><div><strong>{booking.slot?.laneName || groundFallback || t('indoorGround')}</strong><span>{booking.slot ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: booking.slot.timeZone ?? timeZone }).format(new Date(booking.slot.startsAt)) : 'Booking #' + booking.id.slice(0, 8).toUpperCase()}</span><small>Booking #{booking.id.slice(0, 8).toUpperCase()}</small></div>{fullyPaid ? <div><span>{t('paidLabel')}</span><strong>{formatBookingMoney(booking.amountPaid, booking.currency)}</strong><small>Paid in full</small></div> : <div><span>{t('balanceDueLabel')}</span><strong>{formatBookingMoney(booking.balanceDue, booking.currency)}</strong><small>{formatBookingMoney(booking.amountPaid, booking.currency)} {t('paidLabel').toLowerCase()}</small></div>}</section>
       {pendingSlipObj && (
         <section className="cp-slip-review-banner" role="status">
           <Clock3 size={28}/>
@@ -221,7 +221,15 @@ export function CustomerCheckout({ booking: initialBooking, token, timeZone, con
             </button>
           </div>
         )}
-        {options.isPending ? <p role="status" className="cp-muted">Loading payment methods…</p> : (() => {
+        {options.isPending ? (
+          <div className="cp-checkout-skeleton" role="status" aria-busy="true" aria-label="Loading payment methods">
+            <div className="cp-payment-tabs">
+              <span className="cp-skeleton cp-skeleton-tab"/>
+              <span className="cp-skeleton cp-skeleton-tab"/>
+            </div>
+            <span className="cp-skeleton cp-skeleton-card"/>
+          </div>
+        ) : (() => {
           const payhereOn = Boolean(options.data?.payhere.enabled);
           const bankOn = Boolean(bank?.enabled);
           const effectiveMethod = (method === 'payhere' && !payhereOn && bankOn) ? 'bank' : (method === 'bank' && !bankOn && payhereOn) ? 'payhere' : method;

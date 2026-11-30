@@ -38,7 +38,8 @@ export class LanesService {
     const tenant = await this.prisma.tenant.findUnique({
       where: { slug },
       select: { id: true, name: true, currency: true, paymentSettings: { select: { contactPhone: true } },
-        branches: { where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, code: true, name: true, timeZone: true } } },
+        branches: { where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, code: true, name: true, timeZone: true,
+          lanes: { where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, type: true } } } } },
     });
     if (!tenant) throw new NotFoundException('Arena not found');
     return tenant;

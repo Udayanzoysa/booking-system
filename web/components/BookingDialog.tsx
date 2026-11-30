@@ -164,7 +164,7 @@ function SlotPicker({ available, lanes, current, timezone, onChange }: {
         {lanes.filter((lane) => available.some((slot) => slot.laneId === lane.id))
           .map((lane) => <option key={lane.id} value={lane.id}>{lane.name}</option>)}
       </select>
-    </Field> : <div className="bk-ground-label"><span>Indoor ground</span><strong>{lanes[0]?.name ?? "Full Turf"}</strong></div>}
+    </Field> : <div className="bk-ground-label"><span>Indoor ground</span><strong>{lanes[0]?.name ?? "Indoor ground"}</strong></div>}
     <Field label="Time slot">
       <select required value={current?.id ?? ""} onChange={(event) => onChange(event.target.value)}>
         {!current && <option value="">{available.length ? "Select a session" : "No available time slots"}</option>}
@@ -523,7 +523,7 @@ function BookingDialogContent({
         <div className="bk-body">
           <div className="bk-grid">
             {fixedSlotIds ? <>
-              <div className="bk-ground-label"><span>Indoor ground</span><strong>{lanes.find(lane => lane.id === selectedSlot?.laneId)?.name ?? "Full Turf"}</strong></div>
+              <div className="bk-ground-label"><span>Indoor ground</span><strong>{lanes.find(lane => lane.id === selectedSlot?.laneId)?.name ?? "Indoor ground"}</strong></div>
               <div className="bk-ground-label"><span>Your session</span><strong>{selectedSlot ? formatBookingTime(selectedSlot.startsAt, timezone) + "–" + formatBookingTime(selectedSlot.endsAt, timezone) : "Session unavailable"}</strong>{selectedSlot && <span>{formatBookingDate(selectedSlot.startsAt, timezone)} · {(Date.parse(selectedSlot.endsAt) - Date.parse(selectedSlot.startsAt)) / 60_000} minutes</span>}</div>
             </> : <SlotPicker available={bookableSlots} lanes={lanes} current={selectedSlot} timezone={timezone} onChange={setSlotId} />}
             {staff && <>
@@ -600,7 +600,7 @@ function BookingDialogContent({
           <span className={"bk-state bk-state-" + bookingState(booking).tone}>{bookingState(booking).label}</span>
           <dl className="bk-detail-grid">
             {booking.slot && <>
-              <div><dt>Indoor ground</dt><dd>{booking.slot.laneName ?? currentLane?.name ?? "Full Turf"}</dd></div>
+              <div><dt>Indoor ground</dt><dd>{booking.slot.laneName ?? currentLane?.name ?? "Indoor ground"}</dd></div>
               <div><dt>Date</dt><dd>{formatBookingDate(booking.slot.startsAt, bookingTimeZone)}</dd></div>
               <div><dt>Time</dt><dd>{formatBookingTime(booking.slot.startsAt, bookingTimeZone)}–{formatBookingTime(booking.slot.endsAt, bookingTimeZone)}</dd></div>
             </>}

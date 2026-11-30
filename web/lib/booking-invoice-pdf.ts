@@ -109,7 +109,7 @@ export function buildBookingInvoicePdfBlob(input: CustomerInvoicePdfInput): Blob
   textLine('F2', 11, 54, 594, 'PLAYER & SESSION DETAILS');
   textLine('F1', 10, 54, 574, `Customer Name: ${customerName || booking.customerName || 'Player'}`);
   textLine('F1', 10, 54, 558, `Contact Phone: ${customerPhone || 'Provided at club / booking'}`);
-  textLine('F1', 10, 54, 542, `Ground: ${booking.slot?.laneName || 'Full Turf'} (Indoor Soft Ball Cricket)`);
+  textLine('F1', 10, 54, 542, `Ground: ${booking.slot?.laneName || 'Indoor Turf'} (Indoor Soft Ball Cricket)`);
   textLine('F1', 10, 54, 526, `Session Date & Time: ${sessionDate}  |  ${sessionTime} (${zone})`);
 
   // Payment Summary box
@@ -195,7 +195,7 @@ export function sendBookingPdfToWhatsApp(input: CustomerInvoicePdfInput): void {
   const lines = [
     `*Strikz Club Homagama - Booking Invoice #${ref}*`,
     `Player: ${customerName || booking.customerName || 'Player'}${customerPhone ? ` (${customerPhone})` : ''}`,
-    `Ground: ${booking.slot?.laneName || 'Full Turf'}`,
+    `Ground: ${booking.slot?.laneName || 'Indoor Turf'}`,
     `Session: ${sessionText}`,
     `Total: ${moneyText(total, booking.currency)}`,
     `Paid: ${moneyText(paid, booking.currency)}`,
